@@ -1334,16 +1334,42 @@ static gboolean send_meeting_cb(GtkButton *widget, gpointer data)
 	return res;
 }
 
+static GtkWidget *create_time_and_date_select(char *lbl, GtkWidget *time_widget,
+					      GtkWidget *cal_widget)
+{
+	gchar *str;
+	GtkWidget *label, *hbox;
+
+	str = g_strconcat("<b>", lbl, "</b> ", NULL);
+	label = gtk_label_new(str);
+	g_free(str);
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0);
+	gtk_label_set_use_markup(GTK_LABEL(label), TRUE);
+
+	hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+	gtk_box_pack_start(GTK_BOX(hbox), label, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(hbox), time_widget, FALSE, FALSE, 0);
+
+	str = g_strconcat("<b> ", _("on:"), "</b>", NULL);
+	label = gtk_label_new(str);
+	g_free(str);
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0);
+	gtk_label_set_use_markup(GTK_LABEL(label), TRUE);
+	gtk_box_pack_start(GTK_BOX(hbox), label, FALSE, FALSE, 0);
+
+return hbox;
+}
+
 static VCalMeeting *vcal_meeting_create_real(VCalEvent *event, gboolean visible)
 {
 	VCalMeeting *meet = g_new0(VCalMeeting, 1);
 	GtkTextBuffer *buffer = NULL;
-	GtkWidget *date_hbox, *date_vbox, *save_hbox, *label, *hbox;
+	GtkWidget *date_hbox, *save_hbox, *label, *hbox;
+	GtkWidget *start_time_box, *end_time_box, *cal_hbox;
 	gchar *s = NULL;
 	int i = 0, num = 0;
 	GtkWidget *scrolledwin;
 	GList *accounts;
-	gchar *str;
 #ifdef GENERIC_UMPC
 	GtkWidget *notebook;
 #endif
@@ -1491,26 +1517,8 @@ static VCalMeeting *vcal_meeting_create_real(VCalEvent *event, gboolean visible)
 #endif
 	
 	date_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-	date_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
-	hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-	str = g_strconcat("<b>",_("Starts at:"),"</b> ",NULL);
-	label = gtk_label_new(str);
-	g_free(str);
-	gtk_label_set_xalign(GTK_LABEL(label), 0.0);
-	gtk_label_set_use_markup(GTK_LABEL(label), TRUE);
-	
-	gtk_box_pack_start(GTK_BOX(hbox), label, FALSE, FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(hbox), meet->start_time, FALSE, FALSE, 0);
-	str = g_strconcat("<b> ",_("on:"),"</b>",NULL);
-	label = gtk_label_new(str);
-	g_free(str);
-	gtk_label_set_xalign(GTK_LABEL(label), 0.0);
-	gtk_label_set_use_markup(GTK_LABEL(label), TRUE);
-	gtk_box_pack_start(GTK_BOX(hbox), label, FALSE, FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(date_vbox), hbox, FALSE, FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(date_vbox), meet->start_c, FALSE, FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(date_hbox), date_vbox, FALSE, FALSE, 0);
-
+	start_time_box = create_time_and_date_select(_("Starts at:"), meet->start_time, meet->start_c);
+	gtk_box_pack_start(GTK_BOX(date_hbox), start_time_box, FALSE, FALSE, 0);
 #ifndef GENERIC_UMPC
 	label = gtk_label_new(" "); 
 #else
@@ -1518,31 +1526,19 @@ static VCalMeeting *vcal_meeting_create_real(VCalEvent *event, gboolean visible)
 #endif
 	gtk_label_set_xalign(GTK_LABEL(label), 0.0);
 	gtk_box_pack_start(GTK_BOX(date_hbox), label, TRUE, TRUE, 0);
+	end_time_box = create_time_and_date_select(_("Ends at:"), meet->end_time, meet->end_c);
+	gtk_box_pack_start(GTK_BOX(date_hbox), end_time_box, FALSE, FALSE, 0);
 
-	date_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
-	hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-	str = g_strconcat("<b>",_("Ends at:"),"</b> ", NULL);
-	label = gtk_label_new(str);
-	g_free(str);
-	gtk_label_set_xalign(GTK_LABEL(label), 0.0);
-	gtk_label_set_use_markup(GTK_LABEL(label), TRUE);
-	
-	gtk_box_pack_start(GTK_BOX(hbox), label, FALSE, FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(hbox), meet->end_time, FALSE, FALSE, 0);
-	str = g_strconcat("<b> ",_("on:"),"</b>",NULL);
-	label = gtk_label_new(str);
-	g_free(str);
-	gtk_label_set_xalign(GTK_LABEL(label), 0.0);
-	gtk_label_set_use_markup(GTK_LABEL(label), TRUE);
-	gtk_box_pack_start(GTK_BOX(hbox), label, FALSE, FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(date_vbox), hbox, FALSE, FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(date_vbox), meet->end_c, FALSE, FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(date_hbox), date_vbox, FALSE, FALSE, 0);
+	cal_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+	gtk_box_pack_start(GTK_BOX(cal_hbox), meet->start_c, TRUE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(cal_hbox), label, TRUE, TRUE, 0);
+	gtk_box_pack_start(GTK_BOX(cal_hbox), meet->end_c, TRUE, FALSE, 0);
 
 	meet->attendees_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
 	gtk_widget_show_all(meet->attendees_vbox);
 	if (!event) {
 		attendee_add(meet, NULL, NULL, NULL, NULL, TRUE);
+		gtk_window_set_title(GTK_WINDOW(meet->window), _("New meeting"));
 	} else {
 		gboolean firstadd = TRUE;
 		GSList *list = vcal_manager_get_answers_emails(event);
@@ -1563,11 +1559,6 @@ static VCalMeeting *vcal_meeting_create_real(VCalEvent *event, gboolean visible)
 		
 		if (firstadd == TRUE)
 			attendee_add(meet, NULL, NULL, NULL, NULL, TRUE);
-	}
-
-	if (!event) {
-		gtk_window_set_title(GTK_WINDOW(meet->window), _("New meeting"));
-	} else {
 		gchar *title = g_strdup_printf(_("%s - Edit meeting"),
 			event->summary);
 		gtk_window_set_title(GTK_WINDOW(meet->window), title);
@@ -1624,6 +1615,7 @@ static VCalMeeting *vcal_meeting_create_real(VCalEvent *event, gboolean visible)
 	TABLE_ADD_LINE(_("Organizer:"), hbox, FALSE);
 	TABLE_ADD_LINE(_("Summary:"), meet->summary, TRUE);
 	TABLE_ADD_LINE(_("Time:"), date_hbox, TRUE);
+	TABLE_ADD_LINE(_("Date:"), cal_hbox, TRUE);
 	TABLE_ADD_LINE(_("Location:"), meet->location, TRUE);
 	TABLE_ADD_LINE(_("Description:"), scrolledwin, TRUE);
 	TABLE_ADD_LINE(_("Attendees:"), meet->attendees_vbox, FALSE);
@@ -1662,6 +1654,8 @@ static VCalMeeting *vcal_meeting_create_real(VCalEvent *event, gboolean visible)
 		gtk_widget_hide(meet->avail_img);
 		gtk_widget_hide(meet->total_avail_img);
 		gtk_widget_set_sensitive(meet->avail_btn, avail_btn_can_be_sensitive());
+		gtk_widget_set_size_request(meet->start_c, gtk_widget_get_allocated_width(start_time_box) + 6, -1);
+		gtk_widget_set_size_request(meet->end_c, gtk_widget_get_allocated_width(end_time_box) + 6, -1);
 	}
 
 	return meet;
