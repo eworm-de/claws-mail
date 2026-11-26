@@ -275,6 +275,13 @@ gint gtkut_gdk_screen_width();
 gint gtkut_gdk_screen_height();
 void gtkut_gdk_screen_size_changed (GdkScreen* self, gpointer data);
 
+/* Colour a widget's background and/or text through CSS, the GTK3 way:
+ * gtk_widget_modify_base()/modify_text() (entries) and modify_bg() (buttons)
+ * have no visible effect with current themes. A NULL colour leaves that
+ * property to the theme; both NULL remove the colouring. */
+void gtkut_widget_set_colors(GtkWidget *widget, const GdkRGBA *bg,
+			     const GdkRGBA *fg);
+
 #ifdef __cplusplus
 }
 #endif

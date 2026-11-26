@@ -5931,14 +5931,14 @@ static void prefs_account_showpwd_toggled(GtkEntry *entry,
 static void prefs_account_entry_changed_newline_check_cb(GtkWidget *entry,
 		gpointer user_data)
 {
-	static GdkColor red = { (guint32)0, (guint16)0xff, (guint16)0x70, (guint16)0x70 };
+	static const GdkRGBA red = { 0xff / 255.0, 0x70 / 255.0, 0x70 / 255.0, 1.0 };
 
 	if (strchr(gtk_entry_get_text(GTK_ENTRY(entry)), '\n') != NULL) {
 		/* Entry contains a newline, light it up. */
 		debug_print("found newline in string, painting entry red\n");
-		gtk_widget_modify_base(entry, GTK_STATE_NORMAL, &red);
+		gtkut_widget_set_colors(entry, &red, NULL);
 	} else {
-		gtk_widget_modify_base(entry, GTK_STATE_NORMAL, NULL);
+		gtkut_widget_set_colors(entry, NULL, NULL);
 	}
 }
 

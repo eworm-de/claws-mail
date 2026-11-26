@@ -2724,23 +2724,14 @@ static void compose_entry_indicate(Compose *compose, const gchar *mailto)
 {
 	GSList *h_list;
 	GtkEntry *entry;
-	GdkColor color;
 		
 	for (h_list = compose->header_list; h_list != NULL; h_list = h_list->next) {
 		entry = GTK_ENTRY(((ComposeHeaderEntry *)h_list->data)->entry);
 		if (gtk_entry_get_text(entry) && 
 		    !g_utf8_collate(gtk_entry_get_text(entry), mailto)) {
-			/* Modify background color */
-			GTKUT_GDKRGBA_TO_GDKCOLOR(default_header_bgcolor, color);
-			gtk_widget_modify_base(
+			gtkut_widget_set_colors(
 				GTK_WIDGET(((ComposeHeaderEntry *)h_list->data)->entry),
-				GTK_STATE_NORMAL, &color);
-
-			/* Modify foreground color */
-			GTKUT_GDKRGBA_TO_GDKCOLOR(default_header_color, color);
-			gtk_widget_modify_text(
-				GTK_WIDGET(((ComposeHeaderEntry *)h_list->data)->entry),
-				GTK_STATE_NORMAL, &color);
+				&default_header_bgcolor, &default_header_color);
 		}
 	}
 }
@@ -8475,16 +8466,9 @@ static GtkWidget *compose_account_option_menu_create(Compose *compose)
 				gtk_entry_set_text(GTK_ENTRY(from_name), from);
 			}
 			if (cur_account != compose->account) {
-				GdkColor color;
-
-				GTKUT_GDKRGBA_TO_GDKCOLOR(default_header_bgcolor, color);
-				gtk_widget_modify_base(
-					GTK_WIDGET(from_name),
-					GTK_STATE_NORMAL, &color);
-				GTKUT_GDKRGBA_TO_GDKCOLOR(default_header_color, color);
-				gtk_widget_modify_text(
-					GTK_WIDGET(from_name),
-					GTK_STATE_NORMAL, &color);
+				gtkut_widget_set_colors(GTK_WIDGET(from_name),
+						&default_header_bgcolor,
+						&default_header_color);
 			}
 		}
 		COMBOBOX_ADD(menu, name, ac->account_id);
@@ -12052,8 +12036,7 @@ static gboolean compose_headerentry_button_clicked_cb (GtkWidget *button,
 {
 	if (strlen(gtk_entry_get_text(GTK_ENTRY(headerentry->entry))) != 0) {
 		gtk_entry_set_text(GTK_ENTRY(headerentry->entry), "");
-		gtk_widget_modify_base(GTK_WIDGET(headerentry->entry), GTK_STATE_NORMAL, NULL);
-		gtk_widget_modify_text(GTK_WIDGET(headerentry->entry), GTK_STATE_NORMAL, NULL);
+		gtkut_widget_set_colors(GTK_WIDGET(headerentry->entry), NULL, NULL);
 	} else if ((g_slist_length(headerentry->compose->header_list) > 0) &&
 		   ((headerentry->headernum + 1) != headerentry->compose->header_nextrow)) {
 		gtk_widget_destroy(headerentry->combo);

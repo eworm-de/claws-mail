@@ -81,34 +81,6 @@ struct _QuickSearch
 	gboolean			 want_history;
 };
 
-static GdkColor qs_active_bgcolor = {
-	(gulong)0,
-	(gushort)0,
-	(gushort)0,
-	(gushort)0
-};
-
-static GdkColor qs_active_color = {
-	(gulong)0,
-	(gushort)0,
-	(gushort)0,
-	(gushort)0
-};
-
-static GdkColor qs_error_bgcolor = {
-	(gulong)0,
-	(gushort)0,
-	(gushort)0,
-	(gushort)0
-};
-
-static GdkColor qs_error_color = {
-	(gulong)0,
-	(gushort)0,
-	(gushort)0,
-	(gushort)0
-};
-
 typedef enum {
 	SEARCH_TYPE_COL_TEXT,
 	SEARCH_TYPE_COL_CHECKBOX,
@@ -995,14 +967,6 @@ QuickSearch *quicksearch_new()
 	
 	update_extended_buttons(quicksearch);
 
-	GTKUT_GDKRGBA_TO_GDKCOLOR(prefs_common.color[COL_QS_ACTIVE_BG],
-					   qs_active_bgcolor);
-	GTKUT_GDKRGBA_TO_GDKCOLOR(prefs_common.color[COL_QS_ACTIVE],
-					   qs_active_color);
-	GTKUT_GDKRGBA_TO_GDKCOLOR(prefs_common.color[COL_QS_ERROR_BG],
-					   qs_error_bgcolor);
-	GTKUT_GDKRGBA_TO_GDKCOLOR(prefs_common.color[COL_QS_ERROR],
-					   qs_error_color);
 
 	/* Update state of the search type combobox to reflect
 	 * current quicksearch prefs */
@@ -1118,21 +1082,15 @@ static void quicksearch_set_active(QuickSearch *quicksearch, gboolean active)
 		 && !advsearch_has_proper_predicate(quicksearch->asearch)))
 		error = TRUE;
 
-	if (active) {
-		gtk_widget_modify_base(
+	if (active)
+		gtkut_widget_set_colors(
 			gtk_bin_get_child(GTK_BIN((quicksearch->search_string_entry))),
-			GTK_STATE_NORMAL, error ? &qs_error_bgcolor : &qs_active_bgcolor);
-		gtk_widget_modify_text(
+			&prefs_common.color[error ? COL_QS_ERROR_BG : COL_QS_ACTIVE_BG],
+			&prefs_common.color[error ? COL_QS_ERROR : COL_QS_ACTIVE]);
+	else
+		gtkut_widget_set_colors(
 			gtk_bin_get_child(GTK_BIN((quicksearch->search_string_entry))),
-			GTK_STATE_NORMAL, error ? &qs_error_color : &qs_active_color);
-	} else {
-		gtk_widget_modify_base(
-			gtk_bin_get_child(GTK_BIN((quicksearch->search_string_entry))),
-			GTK_STATE_NORMAL, NULL);
-		gtk_widget_modify_text(
-			gtk_bin_get_child(GTK_BIN((quicksearch->search_string_entry))),
-			GTK_STATE_NORMAL, NULL);
-	}
+			NULL, NULL);
 
 	if (!active) {
 		advsearch_abort(quicksearch->asearch);

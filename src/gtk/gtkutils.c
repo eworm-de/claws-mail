@@ -2064,3 +2064,46 @@ void gtkut_gdk_screen_size_changed (GdkScreen* self, gpointer data)
 	_screen_area.height = 0;
 	get_screen_rectangle();
 }
+
+void gtkut_widget_set_colors(GtkWidget *widget, const GdkRGBA *bg,
+			     const GdkRGBA *fg)
+{
+	GtkCssProvider *css;
+	GString *rule;
+	gchar *color;
+
+	g_return_if_fail(widget != NULL);
+
+	/* one provider per widget, created on first use, owned by the widget */
+	css = g_object_get_data(G_OBJECT(widget), "gtkut-colors-css");
+	if (css == NULL) {
+		css = gtk_css_provider_new();
+		gtk_style_context_add_provider(gtk_widget_get_style_context(widget),
+				GTK_STYLE_PROVIDER(css),
+				GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+		g_object_set_data_full(G_OBJECT(widget), "gtkut-colors-css",
+				css, g_object_unref);
+	}
+
+	if (bg == NULL && fg == NULL) {
+		gtk_css_provider_load_from_data(css, "", -1, NULL);
+		return;
+	}
+
+	/* the widget's own CSS node ("entry", "button", ...) */
+	rule = g_string_new(gtk_widget_class_get_css_name(GTK_WIDGET_GET_CLASS(widget)));
+	g_string_append(rule, " {");
+	if (bg != NULL) {
+		color = gdk_rgba_to_string(bg);
+		g_string_append_printf(rule, " background: %s;", color);
+		g_free(color);
+	}
+	if (fg != NULL) {
+		color = gdk_rgba_to_string(fg);
+		g_string_append_printf(rule, " color: %s;", color);
+		g_free(color);
+	}
+	g_string_append(rule, " }");
+	gtk_css_provider_load_from_data(css, rule->str, -1, NULL);
+	g_string_free(rule, TRUE);
+}

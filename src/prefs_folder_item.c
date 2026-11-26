@@ -2023,7 +2023,7 @@ static gboolean prefs_folder_item_general_can_close_func(PrefsPage *page_)
 
 static void folder_regexp_test_cb(GtkWidget *widget, gpointer data)
 {
-	GdkColor red = { (guint32)0, (guint16)0xff, (guint16)0x70, (guint16)0x70 };
+	static const GdkRGBA red = { 0xff / 255.0, 0x70 / 255.0, 0x70 / 255.0, 1.0 };
 	static gchar buf[BUFFSIZE];
 	FolderItemGeneralPage *page = (FolderItemGeneralPage *)data;
 	gchar *test_string, *regexp;
@@ -2033,8 +2033,7 @@ static void folder_regexp_test_cb(GtkWidget *widget, gpointer data)
 	test_string = g_strdup(gtk_entry_get_text(GTK_ENTRY(page->entry_regexp_test_string)));
 
 	if (!regexp || !regexp[0]) {
-		gtk_widget_modify_base(page->entry_simplify_subject,
-				GTK_STATE_NORMAL, NULL);
+		gtkut_widget_set_colors(page->entry_simplify_subject, NULL, NULL);
 		if (test_string)
 			gtk_entry_set_text(GTK_ENTRY(page->entry_regexp_test_result), test_string);
 			
@@ -2048,8 +2047,8 @@ static void folder_regexp_test_cb(GtkWidget *widget, gpointer data)
 	/* flag an invalid expression while it is typed: this used to sit after
 	   the test-string check below, so an empty "Test string" (the usual
 	   case) left a broken regexp unmarked */
-	gtk_widget_modify_base(page->entry_simplify_subject,
-			GTK_STATE_NORMAL, preg ? NULL : &red);
+	gtkut_widget_set_colors(page->entry_simplify_subject,
+			preg ? NULL : &red, NULL);
 
 	if (!test_string || !test_string[0]) {
 		if (preg != NULL) {

@@ -792,7 +792,11 @@ static void build_day_view_table(day_win *dw)
         button = gtk_button_new();
         gtk_button_set_label(GTK_BUTTON(button), date);
         if (strcmp(today, date) == 0) {
-            gtk_widget_modify_bg(button, GTK_STATE_NORMAL, &dw->bg_today);
+            GdkRGBA bg_today;
+
+            /* modify_bg() has no visible effect on a button with GTK3 */
+            GTKUT_GDKCOLOR_TO_GDKRGBA(dw->bg_today, bg_today);
+            gtkut_widget_set_colors(button, &bg_today, NULL);
         }
 
         if (tm_date.tm_wday % 7 == 0) {
