@@ -1803,6 +1803,7 @@ static GtkWidget *prefs_filtering_list_view_create(void)
 			G_CALLBACK(prefs_filtering_list_btn_pressed), list_view);
 
 	gtk_tree_view_set_reorderable(list_view, TRUE);
+	gtkut_list_view_keep_first_row(list_view);
 	
 	selector = gtk_tree_view_get_selection(list_view);
 	gtk_tree_selection_set_mode(selector, GTK_SELECTION_BROWSE);

@@ -1493,8 +1493,111 @@ gboolean gtkut_list_view_select_row(GtkWidget *list, gint row)
 	path = gtk_tree_model_get_path(model, &iter);
 	gtk_tree_view_set_cursor(list_view, path, NULL, FALSE);
 	gtk_tree_path_free(path);
-	
+
 	return TRUE;
+}
+
+/*!
+ *\brief	On a left press, allow dragging only if the drag cannot include
+ *		the first row: neither pressed, nor selected with the pressed row.
+ */
+static gboolean gtkut_list_view_keep_first_row_press(GtkWidget *widget,
+						     GdkEventButton *event,
+						     gpointer data)
+{
+	GtkTreeView *list_view = GTK_TREE_VIEW(widget);
+	GtkTreeSelection *selection = gtk_tree_view_get_selection(list_view);
+	GtkTreePath *path = NULL;
+	GtkTreePath *first;
+	gboolean draggable = TRUE;
+
+	if (event->button != 1 || event->type != GDK_BUTTON_PRESS)
+		return FALSE;
+
+	if (gtk_tree_view_get_path_at_pos(list_view, event->x, event->y,
+					  &path, NULL, NULL, NULL)) {
+		first = gtk_tree_path_new_first();
+		if (gtk_tree_path_compare(path, first) == 0)
+			draggable = FALSE;
+		else if (gtk_tree_selection_path_is_selected(selection, first)
+			 && (gtk_tree_selection_path_is_selected(selection, path)
+			     || (event->state & (GDK_CONTROL_MASK | GDK_SHIFT_MASK))))
+			draggable = FALSE;
+		gtk_tree_path_free(first);
+		gtk_tree_path_free(path);
+	}
+
+	/* the drag source exists only while the list is reorderable */
+	gtk_tree_view_set_reorderable(list_view, draggable);
+	return FALSE;
+}
+
+/*!
+ *\brief	Tell whether a drop at x, y is on or above the first row
+ *		(only "after it" is allowed).
+ */
+static gboolean gtkut_list_view_drop_hits_first_row(GtkTreeView *list_view,
+						    gint x, gint y)
+{
+	GtkTreePath *path;
+	GtkTreeViewDropPosition pos;
+	gboolean hits;
+
+	if (!gtk_tree_view_get_dest_row_at_pos(list_view, x, y, &path, &pos))
+		return FALSE;
+
+	hits = (gtk_tree_path_get_indices(path)[0] == 0 &&
+		pos != GTK_TREE_VIEW_DROP_AFTER);
+	gtk_tree_path_free(path);
+
+	return hits;
+}
+
+static gboolean gtkut_list_view_keep_first_row_motion(GtkWidget *widget,
+						      GdkDragContext *context,
+						      gint x, gint y,
+						      guint time,
+						      gpointer data)
+{
+	if (!gtkut_list_view_drop_hits_first_row(GTK_TREE_VIEW(widget), x, y))
+		return FALSE;
+
+	/* refused: no drop highlight, GtkTreeView's own handler is skipped */
+	gtk_tree_view_set_drag_dest_row(GTK_TREE_VIEW(widget), NULL,
+					GTK_TREE_VIEW_DROP_BEFORE);
+	gdk_drag_status(context, 0, time);
+	return TRUE;
+}
+
+static gboolean gtkut_list_view_keep_first_row_drop(GtkWidget *widget,
+						    GdkDragContext *context,
+						    gint x, gint y,
+						    guint time,
+						    gpointer data)
+{
+	if (!gtkut_list_view_drop_hits_first_row(GTK_TREE_VIEW(widget), x, y))
+		return FALSE;
+
+	gtk_drag_finish(context, FALSE, FALSE, time);
+	return TRUE;
+}
+
+/*!
+ *\brief	Keep the first row ("(New)") of a reorderable list in place.
+ *		Call after connecting the list's own button-press handler and
+ *		before connecting any other drag-drop handler.
+ */
+void gtkut_list_view_keep_first_row(GtkTreeView *list_view)
+{
+	g_signal_connect(G_OBJECT(list_view), "button-press-event",
+			 G_CALLBACK(gtkut_list_view_keep_first_row_press),
+			 NULL);
+	g_signal_connect(G_OBJECT(list_view), "drag-motion",
+			 G_CALLBACK(gtkut_list_view_keep_first_row_motion),
+			 NULL);
+	g_signal_connect(G_OBJECT(list_view), "drag-drop",
+			 G_CALLBACK(gtkut_list_view_keep_first_row_drop),
+			 NULL);
 }
 
 static GtkUIManager *gui_manager = NULL;
