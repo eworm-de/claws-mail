@@ -2445,7 +2445,8 @@ static gint prohibit_duplicate_launch(int *argc, char ***argv)
 
 		CM_FD_WRITE("connection_status\n");
 		for (;;) {
-			fd_gets(sock, buf, sizeof(buf) - 1);
+			if (fd_gets(sock, buf, sizeof(buf) - 1) <= 0)
+				break;
 			buf[sizeof(buf) - 1] = '\0';
 			if (!STRNCMP(buf, ".\n")) break;
 			if (claws_fputs(buf, stdout) == EOF) {
@@ -2474,7 +2475,8 @@ static gint prohibit_duplicate_launch(int *argc, char ***argv)
  		}
  		CM_FD_WRITE_ALL(".\n");
  		for (;;) {
- 			fd_gets(sock, buf, sizeof(buf) - 1);
+ 			if (fd_gets(sock, buf, sizeof(buf) - 1) <= 0)
+ 				break;
 			buf[sizeof(buf) - 1] = '\0';
  			if (!STRNCMP(buf, ".\n")) break;
 			if (claws_fputs(buf, stdout) == EOF) {
@@ -2488,7 +2490,8 @@ static gint prohibit_duplicate_launch(int *argc, char ***argv)
 		gchar buf[BUFSIZ];
 		CM_FD_WRITE("statistics\n");
  		for (;;) {
- 			fd_gets(sock, buf, sizeof(buf) - 1);
+ 			if (fd_gets(sock, buf, sizeof(buf) - 1) <= 0)
+ 				break;
 			buf[sizeof(buf) - 1] = '\0';
  			if (!STRNCMP(buf, ".\n")) break;
 			if (claws_fputs(buf, stdout) == EOF) {
@@ -2515,7 +2518,8 @@ static gint prohibit_duplicate_launch(int *argc, char ***argv)
 		CM_FD_WRITE_ALL(str);
 		g_free(str);
 		for (;;) {
-			fd_gets(sock, buf, sizeof(buf) - 1);
+			if (fd_gets(sock, buf, sizeof(buf) - 1) <= 0)
+				break;
 			buf[sizeof(buf) - 1] = '\0';
 			if (!STRNCMP(buf, ".\n")) break;
 			if (claws_fputs(buf, stdout) == EOF) {
@@ -2590,7 +2594,8 @@ static GPtrArray *get_folder_item_list(gint sock)
 	GPtrArray *folders = NULL;
 
 	for (;;) {
-		fd_gets(sock, buf, sizeof(buf) - 1);
+		if (fd_gets(sock, buf, sizeof(buf) - 1) <= 0)
+			break;
 		buf[sizeof(buf) - 1] = '\0';
 		if (!STRNCMP(buf, ".\n")) {
 			break;
@@ -2622,7 +2627,10 @@ static void lock_socket_input_cb(gpointer data,
 	if (sock < 0)
 		return;
 
-	fd_gets(sock, buf, sizeof(buf) - 1);
+	if (fd_gets(sock, buf, sizeof(buf) - 1) <= 0) {
+		fd_close(sock);
+		return;
+	}
 	buf[sizeof(buf) - 1] = '\0';
 
 	if (!STRNCMP(buf, "popup")) {
