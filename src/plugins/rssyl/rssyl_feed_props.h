@@ -19,12 +19,18 @@
 #ifndef __RSSYL_FEED_PROPS
 #define __RSSYL_FEED_PROPS
 
+#include <prefs_gtk.h>
+
 #include "rssyl.h"
 
 void rssyl_gtk_prop(RFolderItem *ritem);
+void rssyl_feed_props_init(void);
+void rssyl_feed_props_done(void);
 
+/* the "Feed" page of the folder properties */
 struct _RFeedProp {
-	GtkWidget *window;
+	PrefsPage page;
+	RFolderItem *ritem;
 	GtkWidget *url;
 	GtkWidget *default_refresh_interval;
 	GtkWidget *refresh_interval;

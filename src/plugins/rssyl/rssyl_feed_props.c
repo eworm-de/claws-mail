@@ -30,6 +30,7 @@
 #include <mainwindow.h>
 #include <prefs_common.h>
 #include <prefs_gtk.h>
+#include <prefs_folder_item.h>
 
 /* Local includes */
 #include "rssyl.h"
@@ -37,6 +38,9 @@
 #include "rssyl_feed_props.h"
 #include "rssyl_prefs.h"
 #include "rssyl_update_feed.h"
+
+static RFeedProp rssyl_feed_props_page;
+static gchar *rssyl_feed_props_path[2];
 
 static void rssyl_gtk_prop_store(RFolderItem *ritem)
 {
@@ -180,31 +184,6 @@ rssyl_feedprop_auth_type_changed_cb(GtkComboBox *cb, gpointer data)
 }
 
 static gboolean
-rssyl_props_cancel_cb(GtkWidget *widget, gpointer data)
-{
-	RFolderItem *ritem = (RFolderItem *)data;
-
-	debug_print("RSSyl: Cancel pressed\n");
-
-	gtk_widget_destroy(ritem->feedprop->window);
-
-	return FALSE;
-}
-
-static gboolean
-rssyl_props_ok_cb(GtkWidget *widget, gpointer data)
-{
-	RFolderItem *ritem = (RFolderItem *)data;
-
-	debug_print("RSSyl: OK pressed\n");
-	rssyl_gtk_prop_store(ritem);
-
-	gtk_widget_destroy(ritem->feedprop->window);
-
-	return FALSE;
-}
-
-static gboolean
 rssyl_props_trim_cb(GtkWidget *widget, gpointer data)
 {
 	RFolderItem *ritem = (RFolderItem *)data;
@@ -230,47 +209,34 @@ rssyl_props_trim_cb(GtkWidget *widget, gpointer data)
 	return FALSE;
 }
 
-static gboolean
-rssyl_props_key_press_cb(GtkWidget *widget, GdkEventKey *event,
-		gpointer data)
+/* Build the "Feed" page of the folder properties. RSSyl registers it for
+ * its folder class; the folder properties only show it for a feed. */
+static void rssyl_feed_props_create_widget(PrefsPage *page,
+		GtkWindow *window, gpointer data)
 {
-	if (event) {
-		switch (event->keyval) {
-			case GDK_KEY_Escape:
-				rssyl_props_cancel_cb(widget, data);
-				return TRUE;
-			case GDK_KEY_Return:
-			case GDK_KEY_KP_Enter:
-				rssyl_props_ok_cb(widget, data);
-				return TRUE;
-			default:
-				break;
-		}
-	}
-
-	return FALSE;
-}
-
-void rssyl_gtk_prop(RFolderItem *ritem)
-{
-	MainWindow *mainwin = mainwindow_get_mainwindow();
-	RFeedProp *feedprop;
+	RFeedProp *feedprop = (RFeedProp *)page;
+	RFolderItem *ritem = (RFolderItem *)data;
 	GtkWidget *vbox, *frame, *label, *hbox,
 		*inner_vbox, *auth_hbox, *auth_user_label, *auth_pass_label,
-		*bbox, *cancel_button, *ok_button, *trim_button,
-		*silent_update_label;
+		*trim_button, *silent_update_label;
 	GtkAdjustment *adj;
 	gint refresh;
 	gchar *str;
 
-	g_return_if_fail(ritem != NULL);
+	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_container_set_border_width(GTK_CONTAINER(vbox), VBOX_BORDER);
+	page->widget = vbox;
 
-	feedprop = g_new0(RFeedProp, 1);
+	if (ritem == NULL || ritem->url == NULL) {
+		/* not a feed: the page is not offered (rssyl_feed_props_available()) */
+		feedprop->ritem = NULL;
+		gtk_widget_show(vbox);
+		return;
+	}
+
+	feedprop->ritem = ritem;
 
 	/**** Create required widgets ****/
-
-	/* Window */
-	feedprop->window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
 
 	/* URL entry */
 	feedprop->url = gtk_entry_new();
@@ -387,10 +353,6 @@ void rssyl_gtk_prop(RFolderItem *ritem)
 			(ritem->specific_user_agent != NULL ? ritem->specific_user_agent : ""));
 
 	/* === Now pack all the widgets */
-	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
-	gtk_container_add(GTK_CONTAINER(feedprop->window), vbox);
-	gtk_container_set_border_width(GTK_CONTAINER(feedprop->window), 10);
-
 	inner_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 7);
 	gtk_box_pack_start(GTK_BOX(inner_vbox), feedprop->url, FALSE, FALSE, 0);
 	gtk_entry_set_activates_default(GTK_ENTRY(feedprop->url), TRUE);
@@ -524,43 +486,66 @@ void rssyl_gtk_prop(RFolderItem *ritem)
 	gtk_container_set_border_width(GTK_CONTAINER(inner_vbox), 7);
 	gtk_container_add(GTK_CONTAINER(frame), inner_vbox);
 
-	/* Buttonbox */
-	bbox = gtk_button_box_new(GTK_ORIENTATION_HORIZONTAL);
-	gtk_container_set_border_width(GTK_CONTAINER(bbox), 5);
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_END);
-	gtk_box_set_spacing(GTK_BOX(bbox), 5);
-	gtk_box_pack_end(GTK_BOX(vbox), bbox, FALSE, FALSE, 0);
-
-	cancel_button = gtk_button_new_with_mnemonic(_("_Cancel"));
-	gtk_container_add(GTK_CONTAINER(bbox), cancel_button);
-
-	g_signal_connect(G_OBJECT(cancel_button), "clicked",
-			G_CALLBACK(rssyl_props_cancel_cb), ritem);
-
-	ok_button = gtk_button_new_with_mnemonic(_("_OK"));
-	gtk_container_add(GTK_CONTAINER(bbox), ok_button);
-	gtk_widget_set_can_default(ok_button, TRUE);
-
-	g_signal_connect(G_OBJECT(ok_button), "clicked",
-			G_CALLBACK(rssyl_props_ok_cb), ritem);
-
-	/* Set some misc. stuff */
-	gtk_window_set_title(GTK_WINDOW(feedprop->window),
-			g_strdup(_("Set feed properties")) );
-	gtk_window_set_modal(GTK_WINDOW(feedprop->window), TRUE);
-	gtk_window_set_transient_for(GTK_WINDOW(feedprop->window),
-			GTK_WINDOW(mainwin->window) );
-
-	/* Attach callbacks to handle Enter and Escape keys */
-	g_signal_connect(G_OBJECT(feedprop->window), "key_press_event",
-			G_CALLBACK(rssyl_props_key_press_cb), ritem);
-
-	/* ...and voila! */
-	gtk_widget_show_all(feedprop->window);
-	gtk_widget_grab_default(ok_button);
+	gtk_widget_show_all(vbox);
 
 	/* Unselect the text in URL entry */
 	gtk_editable_select_region(GTK_EDITABLE(feedprop->url), 0, 0);
 
 	ritem->feedprop = feedprop;
+}
+
+static void rssyl_feed_props_destroy_widget(PrefsPage *page)
+{
+	RFeedProp *feedprop = (RFeedProp *)page;
+
+	if (feedprop->ritem != NULL)
+		feedprop->ritem->feedprop = NULL;
+	feedprop->ritem = NULL;
+}
+
+static void rssyl_feed_props_save(PrefsPage *page)
+{
+	RFeedProp *feedprop = (RFeedProp *)page;
+
+	if (feedprop->ritem != NULL)
+		rssyl_gtk_prop_store(feedprop->ritem);
+}
+
+/* The "Feed" page only applies to a feed: not to the mailbox, nor to a
+ * folder grouping feeds. */
+static gboolean rssyl_feed_props_available(PrefsPage *page, FolderItem *item)
+{
+	return ((RFolderItem *)item)->url != NULL;
+}
+
+/* Open the folder properties of a feed on its "Feed" page. */
+void rssyl_gtk_prop(RFolderItem *ritem)
+{
+	g_return_if_fail(ritem != NULL);
+
+	prefs_folder_item_open_page(&ritem->item,
+			(PrefsPage *)&rssyl_feed_props_page);
+}
+
+void rssyl_feed_props_init(void)
+{
+	rssyl_feed_props_path[0] = _("Feed");
+	rssyl_feed_props_path[1] = NULL;
+
+	rssyl_feed_props_page.page.path = rssyl_feed_props_path;
+	rssyl_feed_props_page.page.create_widget = rssyl_feed_props_create_widget;
+	rssyl_feed_props_page.page.destroy_widget = rssyl_feed_props_destroy_widget;
+	rssyl_feed_props_page.page.save_page = rssyl_feed_props_save;
+
+	prefs_folder_item_register_page((PrefsPage *)&rssyl_feed_props_page,
+			rssyl_folder_get_class());
+	prefs_folder_item_set_page_available_func(
+			(PrefsPage *)&rssyl_feed_props_page,
+			rssyl_feed_props_available);
+}
+
+void rssyl_feed_props_done(void)
+{
+	prefs_folder_item_unregister_page((PrefsPage *)&rssyl_feed_props_page,
+			rssyl_folder_get_class());
 }

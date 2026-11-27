@@ -13921,6 +13921,10 @@ msgstr ""
 msgid "Set feed properties"
 msgstr "Propriétés du flux"
 
+#: src/plugins/rssyl/rssyl_feed_props.c:528
+msgid "Feed"
+msgstr "Flux"
+
 #: src/plugins/rssyl/rssyl_gtk.c:44
 msgid "_Refresh feed"
 msgstr "Mett_re à jour le flux"

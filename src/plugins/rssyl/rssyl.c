@@ -45,6 +45,7 @@
 #include "rssyl_deleted.h"
 #include "rssyl_gtk.h"
 #include "rssyl_feed.h"
+#include "rssyl_feed_props.h"
 #include "rssyl_prefs.h"
 #include "rssyl_subscribe.h"
 #include "rssyl_update_feed.h"
@@ -142,6 +143,7 @@ void rssyl_init(void)
 	folder_register_class(rssyl_folder_get_class());
 
 	rssyl_gtk_init();
+	rssyl_feed_props_init();
 	rssyl_make_rc_dir();
 
 	rssyl_prefs_init();
@@ -168,6 +170,7 @@ void rssyl_done(void)
 	prefs_toolbar_unregister_plugin_item(TOOLBAR_MAIN, PLUGIN_NAME, _("Refresh all feeds"));
 
 	rssyl_prefs_done();
+	rssyl_feed_props_done();
 	rssyl_gtk_done();
 
 	if (!claws_is_exiting())
