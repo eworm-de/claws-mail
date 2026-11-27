@@ -119,4 +119,7 @@ void prefswindow_open			(const gchar *title,
 					 PrefsApplyCallbackFunc apply_cb,
 					 PrefsCloseCallbackFunc close_cb);
 
+void prefswindow_select_page		(PrefsWindow *prefswindow,
+					 PrefsPage *page);
+
 #endif

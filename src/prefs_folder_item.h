@@ -27,9 +27,17 @@
 #include "folder_item_prefs.h"
 #include "prefswindow.h"
 
+/* Whether a registered page applies to the given folder */
+typedef gboolean (*PrefsFolderItemPageAvailableFunc) (PrefsPage *page,
+						      FolderItem *item);
+
 void prefs_folder_item_open		(FolderItem 	*item);
+void prefs_folder_item_open_page	(FolderItem	*item,
+					 PrefsPage	*page);
 
 void prefs_folder_item_register_page(PrefsPage *page, FolderClass *klass);
 void prefs_folder_item_unregister_page(PrefsPage *page, FolderClass *klass);
+void prefs_folder_item_set_page_available_func(PrefsPage *page,
+					PrefsFolderItemPageAvailableFunc func);
 
 #endif /* PREFS_FOLDER_ITEM_H */

@@ -229,6 +229,27 @@ static gboolean find_node_by_name(GtkTreeModel *model, GtkTreePath *path,
 	return result;
 }
 
+typedef struct FindNodeByPage {
+	PrefsPage   *page;
+	gboolean     found;
+	GtkTreeIter  node;
+} FindNodeByPage;
+
+static gboolean find_node_by_page(GtkTreeModel *model, GtkTreePath *path,
+				  GtkTreeIter *iter, FindNodeByPage *data)
+{
+	PrefsTreeNode *prefsnode = NULL;
+
+	gtk_tree_model_get(model, iter, PREFS_PAGE_DATA, &prefsnode, -1);
+	if (prefsnode != NULL && prefsnode->page == data->page) {
+		data->found = TRUE;
+		data->node  = *iter;
+		return TRUE;
+	}
+
+	return FALSE;
+}
+
 static gint prefswindow_tree_sort_by_weight(GtkTreeModel *model, 
 					    GtkTreeIter  *a,
 					    GtkTreeIter  *b,
@@ -611,6 +632,37 @@ void prefswindow_open(const gchar *title, GSList *prefs_pages, gpointer data,
 {
 	prefswindow_open_full(title, prefs_pages, data, NULL, save_width, save_height,
 						  FALSE, open_cb, apply_cb, close_cb);
+}
+
+/*!
+ *\brief	Show the given page of a preferences window, as a click on its
+ *		entry in the page tree would. Nothing happens if the window
+ *		does not hold that page.
+ */
+void prefswindow_select_page(PrefsWindow *prefswindow, PrefsPage *page)
+{
+	GtkTreeModel *model;
+	GtkTreePath *path;
+	FindNodeByPage find_page;
+
+	cm_return_if_fail(prefswindow != NULL);
+	cm_return_if_fail(page != NULL);
+
+	model = gtk_tree_view_get_model(GTK_TREE_VIEW(prefswindow->tree_view));
+	find_page.page  = page;
+	find_page.found = FALSE;
+	gtk_tree_model_foreach(model,
+			       (GtkTreeModelForeachFunc) find_node_by_page,
+			       &find_page);
+	if (!find_page.found)
+		return;
+
+	gtk_tree_selection_select_iter(gtk_tree_view_get_selection(
+			GTK_TREE_VIEW(prefswindow->tree_view)), &find_page.node);
+	path = gtk_tree_model_get_path(model, &find_page.node);
+	gtk_tree_view_scroll_to_cell(GTK_TREE_VIEW(prefswindow->tree_view),
+				     path, NULL, FALSE, 0.0, 0.0);
+	gtk_tree_path_free(path);
 }
 
 /*!
