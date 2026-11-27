@@ -42,7 +42,6 @@
 static char *rssyl_popup_menu_labels[] =
 {
 	N_("_Refresh feed"),
-	N_("Feed pr_operties"),
 	N_("Rena_me..."),
 	N_("R_efresh all feeds"),
 	N_("Subscribe _new feed..."),
@@ -56,7 +55,6 @@ static char *rssyl_popup_menu_labels[] =
 static GtkActionEntry rssyl_popup_entries[] = 
 {
 	{"FolderViewPopup/RefreshFeed", NULL, NULL, NULL, NULL, G_CALLBACK(rssyl_refresh_feed_cb) },
-	{"FolderViewPopup/FeedProperties", NULL, NULL, NULL, NULL, G_CALLBACK(rssyl_prop_cb) },
 	{"FolderViewPopup/RenameFolder", NULL, NULL, NULL, NULL, G_CALLBACK(rssyl_rename_cb) },
 	{"FolderViewPopup/RefreshAllFeeds", NULL, NULL, NULL, NULL, G_CALLBACK(rssyl_update_all_cb) },
 	{"FolderViewPopup/NewFeed", NULL, NULL, NULL, NULL, G_CALLBACK(rssyl_new_feed_cb) },
@@ -69,7 +67,6 @@ static GtkActionEntry rssyl_popup_entries[] =
 static void rssyl_add_menuitems(GtkUIManager *ui_manager, FolderItem *item)
 {
 	MENUITEM_ADDUI_MANAGER(ui_manager, "/Popup/FolderViewPopup", "RefreshFeed", "FolderViewPopup/RefreshFeed", GTK_UI_MANAGER_MENUITEM)
-	MENUITEM_ADDUI_MANAGER(ui_manager, "/Popup/FolderViewPopup", "FeedProperties", "FolderViewPopup/FeedProperties", GTK_UI_MANAGER_MENUITEM)
 	MENUITEM_ADDUI_MANAGER(ui_manager, "/Popup/FolderViewPopup", "RenameFolder", "FolderViewPopup/RenameFolder", GTK_UI_MANAGER_MENUITEM)
 	MENUITEM_ADDUI_MANAGER(ui_manager, "/Popup/FolderViewPopup", "SeparatorRSS1", "FolderViewPopup/---", GTK_UI_MANAGER_SEPARATOR)
 	MENUITEM_ADDUI_MANAGER(ui_manager, "/Popup/FolderViewPopup", "RefreshAllFeeds", "FolderViewPopup/RefreshAllFeeds", GTK_UI_MANAGER_MENUITEM)
@@ -90,7 +87,6 @@ static void rssyl_set_sensitivity(GtkUIManager *ui_manager, FolderItem *item)
 	cm_menu_set_sensitive_full(ui_manager, "Popup/"name, sens)
 	RFolderItem *ritem = (RFolderItem *)item;
 	SET_SENS("FolderViewPopup/RefreshFeed", folder_item_parent(item) != NULL && ritem->url );
-	SET_SENS("FolderViewPopup/FeedProperties", folder_item_parent(item) != NULL && ritem->url );
 	SET_SENS("FolderViewPopup/RenameFolder", folder_item_parent(item) != NULL );
 	SET_SENS("FolderViewPopup/RefreshAllFeeds", TRUE );
 	SET_SENS("FolderViewPopup/NewFeed", TRUE);

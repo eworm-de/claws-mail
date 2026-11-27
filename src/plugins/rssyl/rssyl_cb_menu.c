@@ -289,23 +289,6 @@ void rssyl_refresh_feed_cb(GtkAction *action,
 	rssyl_update_feed(ritem, RSSYL_SHOW_ERRORS);
 }
 
-void rssyl_prop_cb(GtkAction *action, gpointer data)
-{
-	FolderView *folderview = (FolderView*)data;
-	FolderItem *item;
-	RFolderItem *ritem;
-
-	item = folderview_get_selected_item(folderview);
-	g_return_if_fail(item != NULL);
-	g_return_if_fail(item->folder != NULL);
-
-	debug_print("RSSyl: rssyl_prop_cb() for '%s'\n", item->name);
-
-	ritem = (RFolderItem *)item;
-
-	rssyl_gtk_prop(ritem);
-}
-
 void rssyl_update_all_cb( GtkAction *action, gpointer data)
 {
 	FolderItem *item;
