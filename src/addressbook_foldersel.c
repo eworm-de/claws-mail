@@ -106,6 +106,31 @@ static void set_selected_ptr()
 				NULL, NULL, NULL);
 }
 
+/* Whether the dialog would actually hand this row back. Its only caller,
+ * addressbook_folder_selection(), builds the path it returns from the book's
+ * file name and treats a row that has none as no choice at all -- which the
+ * caller cannot tell from a cancel. */
+static gboolean addressbook_foldersel_item_selectable( FolderInfo *fi )
+{
+	if ( fi == NULL )
+		return FALSE;
+
+	return ( fi->book != NULL && fi->book->fileName != NULL );
+}
+
+static void addressbook_foldersel_selection_changed( GtkTreeSelection *selection,
+		gpointer user_data )
+{
+	GtkWidget *view = addressbook_foldersel_dlg.view_folder;
+	FolderInfo *fi;
+
+	fi = gtkut_tree_view_get_selected_pointer(GTK_TREE_VIEW(view), COL_PTR,
+			NULL, NULL, NULL);
+
+	gtk_widget_set_sensitive(addressbook_foldersel_dlg.ok_btn,
+			addressbook_foldersel_item_selectable(fi));
+}
+
 static void addressbook_foldersel_ok( GtkWidget *widget, gboolean *cancelled )
 {
 	set_selected_ptr();
@@ -124,6 +149,10 @@ static void addressbook_foldersel_row_activated(GtkTreeView *view,
 		GtkTreePath *path, GtkTreeViewColumn *col,
 		gpointer user_data)
 {
+	/* a double-click must not accept what OK refuses */
+	if ( ! gtk_widget_get_sensitive(addressbook_foldersel_dlg.ok_btn) )
+		return;
+
 	addressbook_foldersel_ok(NULL, NULL);
 }
 
@@ -238,6 +267,13 @@ static void addressbook_foldersel_create( void )
 	addressbook_foldersel_dlg.view_folder = view;
 	addressbook_foldersel_dlg.ok_btn      = ok_btn;
 	addressbook_foldersel_dlg.cancel_btn  = cancel_btn;
+
+	/* nothing is selected yet; the handler enables OK as soon as a row the
+	 * dialog can return is selected. Connected here rather than beside the
+	 * other signals because it reads the fields set just above. */
+	gtk_widget_set_sensitive( ok_btn, FALSE );
+	g_signal_connect( G_OBJECT(sel), "changed",
+			 G_CALLBACK(addressbook_foldersel_selection_changed), NULL );
 
 	gtk_widget_show_all( window );
 

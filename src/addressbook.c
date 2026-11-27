@@ -5320,8 +5320,10 @@ gchar *addressbook_folder_selection( const gchar *folderpath)
 
 	cm_return_val_if_fail( folderpath != NULL, NULL);
 
+	/* the path is built from book->fileName below: a book without one cannot
+	   be turned into a path, and must not be reported as a choice */
 	if ( addressbook_foldersel_selection( _addressIndex_, &book, &folder, folderpath )
-		&& book != NULL ) {
+		&& book != NULL && book->fileName != NULL ) {
 		if ( folder != NULL) {
 			gchar *tmp = NULL;
 			gchar *oldtmp = NULL;
