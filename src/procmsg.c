@@ -872,7 +872,6 @@ static GSList *procmsg_list_sort_by_account(FolderItem *queue, GSList *list)
 	PrefsAccount *last_account = NULL;
 	MsgInfo *msg = NULL;
 	GSList *cur = NULL;
-	gboolean nothing_to_sort = TRUE;
 
 	if (!list)
 		return NULL;
@@ -887,7 +886,6 @@ static GSList *procmsg_list_sort_by_account(FolderItem *queue, GSList *list)
 	debug_print("\n");
 
 parse_again:	
-	nothing_to_sort = TRUE;
 	cur = orig;
 	while (cur) {
 		gchar *file = NULL;
@@ -901,24 +899,17 @@ parse_again:
 			result = g_slist_append(result, msg);
 			orig = g_slist_remove(orig, msg);
 			last_account = ac;
-			nothing_to_sort = FALSE;
 			goto parse_again;
 		}
 		cur = cur->next;
 	}
 	
-	if (orig && g_slist_length(orig)) {
-		if (!last_account && nothing_to_sort) {
-			/* can't find an account for the rest of the list */
-			cur = orig;
-			while (cur) {
-				result = g_slist_append(result, cur->data);
-				cur = cur->next;
-			}
-		} else {
-			last_account = NULL;
-			goto parse_again;
-		}
+	/* Messages are left only when none of them goes with last_account
+	 * (with last_account NULL, the first one is always taken): start a
+	 * new group with the next account. */
+	if (orig != NULL) {
+		last_account = NULL;
+		goto parse_again;
 	}
 	
 	g_slist_free(orig);
