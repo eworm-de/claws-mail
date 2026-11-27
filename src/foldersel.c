@@ -97,6 +97,8 @@ static void foldersel_append_item	(GtkTreeStore	*store,
 static void foldersel_set_tree		(Folder			*cur_folder,
 					 FolderSelectionType	 type);
 
+static gboolean foldersel_item_selectable(FolderItem	  *item);
+
 static gboolean foldersel_selected	(GtkTreeSelection *selection,
 					 GtkTreeModel	  *model,
 					 GtkTreePath	  *path,
@@ -352,6 +354,10 @@ static void foldersel_create(const gchar *title, FolderSelectionType type)
 	gtk_box_pack_end(GTK_BOX(vbox), confirm_area, FALSE, FALSE, 0);
 	gtk_widget_grab_default(ok_button);
 
+	/* nothing is selected yet; foldersel_selected() enables it as soon as a
+	 * selectable folder is picked */
+	gtk_widget_set_sensitive(ok_button, FALSE);
+
 	g_signal_connect(G_OBJECT(ok_button), "clicked",
 			 G_CALLBACK(foldersel_ok), NULL);
 	g_signal_connect(G_OBJECT(cancel_button), "clicked",
@@ -501,6 +507,19 @@ static void foldersel_set_tree(Folder *cur_folder, FolderSelectionType type)
 }
 
 #include "localfolder.h"
+/* Whether the dialog would actually return this item. Mailbox roots have no
+ * path and are only returned when the caller allowed them, so this mirrors the
+ * condition foldersel_folder_sel() applies to its return value: without it the
+ * OK button stays enabled on a selection the dialog then reports as no choice
+ * at all. */
+static gboolean foldersel_item_selectable(FolderItem *item)
+{
+	if (item == NULL)
+		return FALSE;
+
+	return (item->path != NULL || root_selectable);
+}
+
 static gboolean foldersel_selected(GtkTreeSelection *selection,
 				   GtkTreeModel *model, GtkTreePath *path,
 				   gboolean currently_selected, gpointer data)
@@ -518,6 +537,8 @@ static gboolean foldersel_selected(GtkTreeSelection *selection,
 			   FOLDERSEL_FOLDERITEM, &item, -1);
 
 	selected_item = item;
+
+	gtk_widget_set_sensitive(ok_button, foldersel_item_selectable(item));
 	if (selected_item && selected_item->path) {
 		gchar *id;
 		id = folder_item_get_identifier(selected_item);
@@ -630,6 +651,10 @@ static void foldersel_new_folder(GtkButton *button, gpointer data)
 static void foldersel_tree_activated(GtkTreeView *treeview, GtkTreePath *path,
 				     GtkTreeViewColumn *column, gpointer data)
 {
+	/* a double-click must not accept what OK refuses */
+	if (!gtk_widget_get_sensitive(ok_button))
+		return;
+
 	gtk_button_clicked(GTK_BUTTON(ok_button));
 }
 
