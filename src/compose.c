@@ -11013,7 +11013,10 @@ static void paste_text(Compose *compose, GtkWidget *entry,
 	compose->modified = TRUE;
 }
 
-static void attach_uri_list(Compose *compose, GtkSelectionData *data)
+/* Attach the local files of a text/uri-list; returns the number of files
+   attached (URIs that are not file: ones, e.g. a copied web link, are
+   ignored). */
+static gint attach_uri_list(Compose *compose, GtkSelectionData *data)
 {
 	GList *list, *tmp;
 	int att = 0;
@@ -11052,6 +11055,7 @@ static void attach_uri_list(Compose *compose, GtkSelectionData *data)
 			prefs_common.notify_pasted_attachments = FALSE;
 	}
 	list_free_strings_full(list);
+	return att;
 }
 
 int attach_image(Compose *compose, GtkSelectionData *data, const gchar *subtype)
@@ -11068,6 +11072,11 @@ int attach_image(Compose *compose, GtkSelectionData *data, const gchar *subtype)
 
 	contents = gtk_selection_data_get_data(data);
 	len = gtk_selection_data_get_length(data);
+
+	/* the subtype ends up in a file name */
+	if (subtype == NULL || *subtype == '\0' || strchr(subtype, '/') != NULL
+	    || strchr(subtype, G_DIR_SEPARATOR) != NULL)
+		return -1;
 
 	tmpf = get_tmp_file();
 	file = g_strconcat(tmpf, "-image.", subtype, NULL);
@@ -11117,47 +11126,59 @@ static void entry_paste_clipboard(Compose *compose, GtkWidget *entry,
 				  gboolean wrap, GdkAtom clip, GtkTextIter *insert_place)
 {
 	if (GTK_IS_TEXT_VIEW(entry)) {
-		GdkAtom types = gdk_atom_intern ("TARGETS", FALSE);
-		GdkAtom *targets = NULL;
-		int n_targets = 0, i;
-		gboolean paste_done = FALSE;
 		GtkClipboard *clipboard = gtk_clipboard_get(clip);
+		GdkAtom *targets = NULL;
+		gint n_targets = 0;
+		gint i;
+		gboolean paste_done = FALSE;
 
-		GtkSelectionData *contents = gtk_clipboard_wait_for_contents(
-						clipboard, types);
-
-		if (contents != NULL) {
-			gtk_selection_data_get_targets(contents, &targets, &n_targets);
-			gtk_selection_data_free(contents);
+		/* Choose from the names of the offered formats and fetch only the
+		   chosen one. Local files are attached; otherwise text wins, as
+		   this is a text editor (a spreadsheet offers pictures of the
+		   copied cells along with their text); an image is attached only
+		   when no text is offered. Anything that cannot be attached falls
+		   back to pasting the text. */
+		if (!gtk_clipboard_wait_for_targets(clipboard, &targets, &n_targets)) {
+			targets = NULL;
+			n_targets = 0;
 		}
 
-		for (i = 0; i < n_targets; i++) {
-			GdkAtom atom = targets[i];
-			gchar *atom_type = gdk_atom_name(atom);
+		if (n_targets > 0 && gtk_targets_include_uri(targets, n_targets)) {
+			GtkSelectionData *data = gtk_clipboard_wait_for_contents(
+					clipboard, gdk_atom_intern_static_string("text/uri-list"));
 
-			if (atom_type != NULL && strchr(atom_type, '/')) {
-				GtkSelectionData *data = gtk_clipboard_wait_for_contents(
-						clipboard, atom);
-				debug_print("got contents of type %s\n", atom_type);
-				if (!strcmp(atom_type, "text/plain")) {
-					/* let the default text handler handle it */
-                    break;
-				} else if (!strcmp(atom_type, "text/uri-list")) {
-					attach_uri_list(compose, data);
-
-					paste_done = TRUE;
-					break;
-				} else if (!strncmp(atom_type, "image/", strlen("image/"))) {
-					gchar *subtype = g_strdup((gchar *)(strstr(atom_type, "/")+1));
-					debug_print("image of type %s\n", subtype);
-					attach_image(compose, data, subtype);
-					g_free(subtype);
-
-					paste_done = TRUE;
-					break;
-				}
+			if (data != NULL) {
+				paste_done = (attach_uri_list(compose, data) > 0);
+				gtk_selection_data_free(data);
 			}
 		}
+
+		if (!paste_done && n_targets > 0
+		    && !gtk_targets_include_text(targets, n_targets)) {
+			for (i = 0; i < n_targets && !paste_done; i++) {
+				gchar *atom_type = gdk_atom_name(targets[i]);
+				gchar *subtype;
+				GtkSelectionData *data;
+
+				if (atom_type == NULL
+				    || strncmp(atom_type, "image/", strlen("image/"))) {
+					g_free(atom_type);
+					continue;
+				}
+				/* "image/svg+xml;windows_formatname=..." -> "svg+xml" */
+				subtype = g_strdup(atom_type + strlen("image/"));
+				subtype[strcspn(subtype, "; \t")] = '\0';
+				debug_print("image of type %s (%s)\n", subtype, atom_type);
+				data = gtk_clipboard_wait_for_contents(clipboard, targets[i]);
+				if (data != NULL) {
+					paste_done = (attach_image(compose, data, subtype) == 0);
+					gtk_selection_data_free(data);
+				}
+				g_free(subtype);
+				g_free(atom_type);
+			}
+		}
+
 		if (!paste_done) {
 			gchar *def_text = gtk_clipboard_wait_for_text(clipboard);
 			paste_text(compose, entry, wrap, clip,
