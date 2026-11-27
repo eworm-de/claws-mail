@@ -878,9 +878,6 @@ static PrefParam param[] = {
 	{"summary_select_prio10", "0", &prefs_common.summary_select_prio[9], P_ENUM,
 	 NULL, NULL, NULL},
 
-	{"mark_as_read_on_never", "FALSE",
-	 &prefs_common.mark_as_read_on_never,
-	 P_BOOL, NULL, NULL, NULL},
 	{"mark_as_read_on_new_window", "FALSE",
 	 &prefs_common.mark_as_read_on_new_window,
 	 P_BOOL, NULL, NULL, NULL},

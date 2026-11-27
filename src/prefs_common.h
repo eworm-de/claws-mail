@@ -407,7 +407,6 @@ struct _PrefsCommon
 	gboolean open_selected_on_directional;
 	gboolean always_show_msg;
 
-	gboolean mark_as_read_on_never;
 	gboolean mark_as_read_on_new_window;
 	gboolean mark_as_read_delay;
 	gboolean immediate_exec;
