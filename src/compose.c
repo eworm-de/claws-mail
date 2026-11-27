@@ -10237,9 +10237,8 @@ static gboolean attach_button_pressed(GtkWidget *widget, GdkEventButton *event,
 		if (attach_nr_selected < 2) {
 			gtk_tree_selection_unselect_all(attach_selection);
 			attach_nr_selected = 0;
-			gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(widget),
-					event->x, event->y, &path, NULL, NULL, NULL);
-			if (path != NULL) {
+			if (gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(widget),
+					event->x, event->y, &path, NULL, NULL, NULL)) {
 				gtk_tree_selection_select_path(attach_selection, path);
 				gtk_tree_path_free(path);
 				attach_nr_selected++;
