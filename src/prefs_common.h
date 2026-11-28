@@ -457,6 +457,7 @@ struct _PrefsCommon
 	gboolean enable_filtering_debug_post_proc;
 	gboolean filtering_debug_cliplog;
 	guint filtering_debug_loglength;
+	gchar *filtering_word_extra_chars;
 
 	gboolean confirm_on_exit;
 	gboolean session_passwords;

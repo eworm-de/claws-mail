@@ -158,6 +158,10 @@ static const MatchParser matchparser_tab[] = {
 	{MATCHTYPE_MATCH, "match"},
 	{MATCHTYPE_REGEXPCASE, "regexpcase"},
 	{MATCHTYPE_REGEXP, "regexp"},
+	{MATCHTYPE_MATCHCASEWORD, "matchcaseword"},
+	{MATCHTYPE_MATCHWORD, "matchword"},
+	{MATCHTYPE_REGEXPCASEWORD, "regexpcaseword"},
+	{MATCHTYPE_REGEXPWORD, "regexpword"},
 
 	/* actions */
 	{MATCHACTION_SCORE, "score"},    /* for backward compatibility */
@@ -463,6 +467,101 @@ static gboolean match_with_addresses_in_addressbook
 }
 
 /*!
+ *\brief	Tell whether a character is part of a word, for the
+ *		word match types: letters and digits, plus the characters
+ *		of the filtering_word_extra_chars hidden preference
+ */
+static gboolean matcher_is_word_char(gunichar c)
+{
+	const gchar *extra = prefs_common.filtering_word_extra_chars;
+
+	if (g_unichar_isalnum(c))
+		return TRUE;
+
+	return (extra != NULL && g_utf8_strchr(extra, -1, c) != NULL);
+}
+
+/*!
+ *\brief	Find word as a whole word in str: an occurrence counts only
+ *		if no word character touches it on either side
+ */
+static gboolean matcher_find_word(const gchar *str, const gchar *word)
+{
+	const gchar *p = str;
+	gsize len = strlen(word);
+
+	while ((p = strstr(p, word)) != NULL) {
+		const gchar *end = p + len;
+		gunichar before = (gunichar) -1;
+		gunichar after = (gunichar) -1;
+
+		if (p > str)
+			before = g_utf8_get_char_validated(
+					g_utf8_find_prev_char(str, p), -1);
+		if (*end != '\0')
+			after = g_utf8_get_char_validated(end, -1);
+
+		/* invalid UTF-8 (negative values) is not a word character */
+		if ((before >= (gunichar) -2 || !matcher_is_word_char(before)) &&
+		    (after >= (gunichar) -2 || !matcher_is_word_char(after)))
+			return TRUE;
+
+		if (*p == '\0')
+			break;
+		p++;
+	}
+
+	return FALSE;
+}
+
+/*!
+ *\brief	Build the regular expression for the regexp word match
+ *		types: expr, preceded by the start of the string or a
+ *		non-word character, and followed by a non-word character or
+ *		the end of the string. The expression gets two groups in
+ *		front of its own, so its back-references are shifted.
+ */
+static gchar *matcher_word_regexp(const gchar *expr)
+{
+	const gchar *extra = prefs_common.filtering_word_extra_chars;
+	GString *class = g_string_new(NULL);
+	gboolean has_close = FALSE;
+	gboolean has_open = FALSE;
+	gboolean has_dash = FALSE;
+	const gchar *p;
+	gchar *pattern;
+
+	/* bracket expression content: ']' must come first, '[' must not
+	 * be followed by ':', '.' or '=', '-' must come last. Copying
+	 * the other bytes as they are keeps multibyte characters whole. */
+	for (p = extra; p != NULL && *p != '\0'; p++) {
+		if (*p == ']')
+			has_close = TRUE;
+		else if (*p == '[')
+			has_open = TRUE;
+		else if (*p == '-')
+			has_dash = TRUE;
+	}
+	if (has_close)
+		g_string_append_c(class, ']');
+	g_string_append(class, "[:alnum:]");
+	for (p = extra; p != NULL && *p != '\0'; p++) {
+		if (*p != ']' && *p != '[' && *p != '-')
+			g_string_append_c(class, *p);
+	}
+	if (has_open)
+		g_string_append_c(class, '[');
+	if (has_dash)
+		g_string_append_c(class, '-');
+
+	pattern = g_strdup_printf("(^|[^%s])(%s)([^%s]|$)",
+				  class->str, expr, class->str);
+	g_string_free(class, TRUE);
+
+	return pattern;
+}
+
+/*!
  *\brief	Find out if a string matches a condition
  *
  *\param	prop Matcher structure
@@ -478,11 +577,23 @@ static gboolean matcherprop_string_match(MatcherProp *prop, const gchar *str,
 	const gchar *down_expr;
 	gboolean ret = FALSE;
 	gboolean should_free = FALSE;
+	gboolean ignore_case;
+	gboolean word;
+	const gchar *word_note;
 	if (str == NULL)
 		return FALSE;
 
-	if (prop->matchtype == MATCHTYPE_REGEXPCASE ||
-	    prop->matchtype == MATCHTYPE_MATCHCASE) {
+	ignore_case = (prop->matchtype == MATCHTYPE_REGEXPCASE ||
+		       prop->matchtype == MATCHTYPE_MATCHCASE ||
+		       prop->matchtype == MATCHTYPE_REGEXPCASEWORD ||
+		       prop->matchtype == MATCHTYPE_MATCHCASEWORD);
+	word = (prop->matchtype == MATCHTYPE_REGEXPCASEWORD ||
+		prop->matchtype == MATCHTYPE_REGEXPWORD ||
+		prop->matchtype == MATCHTYPE_MATCHCASEWORD ||
+		prop->matchtype == MATCHTYPE_MATCHWORD);
+	word_note = word ? " as a whole word" : "";
+
+	if (ignore_case) {
 		str1 = g_utf8_casefold(str, -1);
 		if (!prop->casefold_expr) {
 			prop->casefold_expr = g_utf8_casefold(prop->expr, -1);
@@ -499,18 +610,23 @@ static gboolean matcherprop_string_match(MatcherProp *prop, const gchar *str,
 	switch (prop->matchtype) {
 	case MATCHTYPE_REGEXPCASE:
 	case MATCHTYPE_REGEXP:
+	case MATCHTYPE_REGEXPCASEWORD:
+	case MATCHTYPE_REGEXPWORD:
 		if (!prop->preg && (prop->error == 0)) {
+			gchar *pattern = word ? matcher_word_regexp(down_expr)
+					      : g_strdup(down_expr);
+
 			prop->preg = g_new0(regex_t, 1);
 			/* if regexp then don't use the escaped string */
-			if (regcomp(prop->preg, down_expr,
+			if (regcomp(prop->preg, pattern,
 				    REG_NOSUB | REG_EXTENDED
-				    | ((prop->matchtype == MATCHTYPE_REGEXPCASE)
-				    ? REG_ICASE : 0)) != 0) {
+				    | (ignore_case ? REG_ICASE : 0)) != 0) {
 				prop->error = 1;
                 regfree(prop->preg);
 				g_free(prop->preg);
 				prop->preg = NULL;
 			}
+			g_free(pattern);
 		}
 		if (prop->preg == NULL) {
 			ret = FALSE;
@@ -530,21 +646,26 @@ static gboolean matcherprop_string_match(MatcherProp *prop, const gchar *str,
 			strretchomp(stripped);
 			if (ret) {
 				log_print(LOG_DEBUG_FILTERING,
-						"%s value [ %s ] matches regular expression [ %s ] (%s)\n",
-						debug_context, stripped, prop->expr,
-						prop->matchtype == MATCHTYPE_REGEXP ? _("Case sensitive"):_("Case insensitive"));
+						"%s value [ %s ] matches regular expression [ %s ]%s (%s)\n",
+						debug_context, stripped, prop->expr, word_note,
+						ignore_case ? _("Case insensitive"):_("Case sensitive"));
 			} else {
 				log_print(LOG_DEBUG_FILTERING,
-						"%s value [ %s ] does NOT match regular expression [ %s ] (%s)\n",
-						debug_context, stripped, prop->expr,
-						prop->matchtype == MATCHTYPE_REGEXP ? _("Case sensitive"):_("Case insensitive"));
+						"%s value [ %s ] does NOT match regular expression [ %s ]%s (%s)\n",
+						debug_context, stripped, prop->expr, word_note,
+						ignore_case ? _("Case insensitive"):_("Case sensitive"));
 			}
 			g_free(stripped);
 		}
 		break;
 	case MATCHTYPE_MATCHCASE:
 	case MATCHTYPE_MATCH:
-		ret = (strstr(str1, down_expr) != NULL);
+	case MATCHTYPE_MATCHCASEWORD:
+	case MATCHTYPE_MATCHWORD:
+		if (word)
+			ret = matcher_find_word(str1, down_expr);
+		else
+			ret = (strstr(str1, down_expr) != NULL);
 
 		/* debug output */
 		if (debug_filtering_session
@@ -554,14 +675,14 @@ static gboolean matcherprop_string_match(MatcherProp *prop, const gchar *str,
 			strretchomp(stripped);
 			if (ret) {
 				log_print(LOG_DEBUG_FILTERING,
-						"%s value [ %s ] contains [ %s ] (%s)\n",
-						debug_context, stripped, prop->expr,
-						prop->matchtype == MATCHTYPE_MATCH ? _("Case sensitive"):_("Case insensitive"));
+						"%s value [ %s ] contains [ %s ]%s (%s)\n",
+						debug_context, stripped, prop->expr, word_note,
+						ignore_case ? _("Case insensitive"):_("Case sensitive"));
 			} else {
 				log_print(LOG_DEBUG_FILTERING,
-						"%s value [ %s ] does NOT contain [ %s ] (%s)\n",
-						debug_context, stripped, prop->expr,
-						prop->matchtype == MATCHTYPE_MATCH ? _("Case sensitive"):_("Case insensitive"));
+						"%s value [ %s ] does NOT contain [ %s ]%s (%s)\n",
+						debug_context, stripped, prop->expr, word_note,
+						ignore_case ? _("Case insensitive"):_("Case sensitive"));
 			}
 			g_free(stripped);
 		}
@@ -2237,6 +2358,10 @@ gchar *matcherprop_to_string(MatcherProp *matcher)
 	case MATCHTYPE_MATCHCASE:
 	case MATCHTYPE_REGEXP:
 	case MATCHTYPE_REGEXPCASE:
+	case MATCHTYPE_MATCHWORD:
+	case MATCHTYPE_MATCHCASEWORD:
+	case MATCHTYPE_REGEXPWORD:
+	case MATCHTYPE_REGEXPCASEWORD:
 		quoted_expr = matcher_quote_str(matcher->expr);
 		if (matcher->header) {
 			quoted_header = matcher_quote_str(matcher->header);

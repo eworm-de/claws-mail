@@ -100,6 +100,14 @@
 	vide est donc bien considéré comme présent.
     </para>
     <para>
+	L'option <quote>Mot entier</quote> de la boîte de dialogue
+	<quote>Définir...</quote> ne fait correspondre le motif qu'à un mot
+	entier. Un mot est composé de lettres et de chiffres, ainsi que des
+	caractères indiqués dans la préférence cachée
+	<literal>filtering_word_extra_chars</literal> (<quote>_</quote> par
+	défaut), voir <xref linkend="adv_hidden"/>.
+    </para>
+    <para>
 	Règles de filtrage spécifiques à un compte&nbsp;: il est possible de 
 	faire en sorte qu'une règle de filtrage soit associée spécifiquement à
 	un compte. Il faut pour cela sélectionner la règle, choisir un nom

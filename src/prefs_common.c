@@ -1035,6 +1035,8 @@ static PrefParam param[] = {
 	 NULL, NULL, NULL},
 	{"filtering_debug_log_length", "500", &prefs_common.filtering_debug_loglength, P_INT,
 	 NULL, NULL, NULL},
+	{"filtering_word_extra_chars", "_", &prefs_common.filtering_word_extra_chars, P_STRING,
+	 NULL, NULL, NULL},
 
 	{"gtk_enable_accels", "TRUE", &prefs_common.gtk_enable_accels, P_BOOL,
 	 NULL, NULL, NULL},

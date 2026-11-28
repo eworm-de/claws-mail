@@ -123,6 +123,13 @@
 	empty value still counts as present.
     </para>
     <para>
+	The <quote>Match whole word</quote> option of the
+	<quote>Define...</quote> dialogue makes the pattern match only as a
+	whole word. A word is made of letters and digits, plus the characters
+	listed in the <literal>filtering_word_extra_chars</literal> hidden
+	preference (<quote>_</quote> by default), see <xref linkend="adv_hidden"/>.
+    </para>
+    <para>
 	Filtering rules can be assigned to a single, specific account. To do
 	this select an account from the <quote>Account</quote> combo below the 
 	<quote>Name</quote> entry. When you set a specific account the filtering

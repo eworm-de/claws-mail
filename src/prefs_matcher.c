@@ -95,6 +95,7 @@ static struct Matcher {
 	GtkWidget *numeric_label;
 	GtkWidget *addressbook_folder_combo;
 	GtkWidget *case_checkbtn;
+	GtkWidget *word_checkbtn;
 	GtkWidget *regexp_checkbtn;
 	GtkWidget *color_optmenu;
 	GtkWidget *calendar;
@@ -555,6 +556,7 @@ static void prefs_matcher_create(void)
 	
 	GtkWidget *regexp_checkbtn;
 	GtkWidget *case_checkbtn;
+	GtkWidget *word_checkbtn;
 
 	GtkWidget *reg_hbox;
 	GtkWidget *btn_hbox;
@@ -777,6 +779,7 @@ static void prefs_matcher_create(void)
 
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, VSPACING_NARROW);
 	PACK_CHECK_BUTTON(vbox, case_checkbtn, _("Case sensitive"));
+	PACK_CHECK_BUTTON(vbox, word_checkbtn, _("Match whole word"));
 	PACK_CHECK_BUTTON(vbox, regexp_checkbtn, _("Use regexp"));
 	gtk_box_pack_start(GTK_BOX(hbox), vbox, TRUE, TRUE, 0);
 
@@ -908,6 +911,7 @@ static void prefs_matcher_create(void)
 	matcher.addressbook_folder_combo = addressbook_folder_combo;
 	matcher.match_combo = match_combo;
 	matcher.case_checkbtn = case_checkbtn;
+	matcher.word_checkbtn = word_checkbtn;
 	matcher.regexp_checkbtn = regexp_checkbtn;
 	matcher.bool_op_combo = bool_op_combo;
 	matcher.test_btn = test_btn;
@@ -1015,6 +1019,7 @@ static void prefs_matcher_reset_condition(void)
 	gtk_entry_set_text(GTK_ENTRY(gtk_bin_get_child(GTK_BIN((matcher.addressbook_folder_combo)))), "");
 	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.regexp_checkbtn), FALSE);
 	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.case_checkbtn), FALSE);
+	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.word_checkbtn), FALSE);
 
 	gtk_calendar_select_today(GTK_CALENDAR(matcher.calendar));
 	gtkut_time_select_select_by_time(GTK_COMBO_BOX(matcher.time_entry), 0, 0);
@@ -1567,6 +1572,7 @@ static MatcherProp *prefs_matcher_dialog_to_matcher(void)
 	gint value_criteria = prefs_matcher_get_criteria();
 	gboolean use_regexp;
 	gboolean case_sensitive;
+	gboolean whole_word;
 	gboolean header_presence_pred;
 	const gchar *header;
 	const gchar *expr;
@@ -1588,18 +1594,19 @@ static MatcherProp *prefs_matcher_dialog_to_matcher(void)
 
 	use_regexp = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(matcher.regexp_checkbtn));
 	case_sensitive = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(matcher.case_checkbtn));
+	whole_word = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(matcher.word_checkbtn));
 
 	if (use_regexp) {
 		if (case_sensitive)
-			matchtype = MATCHTYPE_REGEXP;
+			matchtype = whole_word ? MATCHTYPE_REGEXPWORD : MATCHTYPE_REGEXP;
 		else
-			matchtype = MATCHTYPE_REGEXPCASE;
+			matchtype = whole_word ? MATCHTYPE_REGEXPCASEWORD : MATCHTYPE_REGEXPCASE;
 	}
 	else {
 		if (case_sensitive)
-			matchtype = MATCHTYPE_MATCH;
+			matchtype = whole_word ? MATCHTYPE_MATCHWORD : MATCHTYPE_MATCH;
 		else
-			matchtype = MATCHTYPE_MATCHCASE;
+			matchtype = whole_word ? MATCHTYPE_MATCHCASEWORD : MATCHTYPE_MATCHCASE;
 	}
 
 	header = NULL;
@@ -2000,17 +2007,21 @@ static void prefs_matcher_second_criteria_sel(GtkWidget *widget,
 			prefs_matcher_enable_widget(matcher.match_label2, TRUE);
 			prefs_matcher_enable_widget(matcher.string_entry, FALSE);
 			prefs_matcher_enable_widget(matcher.case_checkbtn, FALSE);
+			prefs_matcher_enable_widget(matcher.word_checkbtn, FALSE);
 			prefs_matcher_enable_widget(matcher.regexp_checkbtn, FALSE);
 		} else {
 			prefs_matcher_enable_widget(matcher.upper_filler, TRUE);
 			prefs_matcher_enable_widget(matcher.match_label2, FALSE);
 			prefs_matcher_enable_widget(matcher.string_entry, TRUE);
 			prefs_matcher_enable_widget(matcher.case_checkbtn, TRUE);
+			prefs_matcher_enable_widget(matcher.word_checkbtn, TRUE);
 			prefs_matcher_enable_widget(matcher.regexp_checkbtn, TRUE);
 			gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(
 						matcher.regexp_checkbtn), FALSE);
 			gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(
 						matcher.case_checkbtn), FALSE);
+			gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(
+						matcher.word_checkbtn), FALSE);
 		}
 	}
 }
@@ -2039,10 +2050,13 @@ static void prefs_matcher_pred_sel(GtkWidget *widget, gpointer user_data)
 					matcher.regexp_checkbtn), FALSE);
 		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(
 					matcher.case_checkbtn), FALSE);
+		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(
+					matcher.word_checkbtn), FALSE);
 	}
 
 	prefs_matcher_enable_widget(matcher.string_entry, !presence);
 	prefs_matcher_enable_widget(matcher.case_checkbtn, !presence);
+	prefs_matcher_enable_widget(matcher.word_checkbtn, !presence);
 	prefs_matcher_enable_widget(matcher.regexp_checkbtn, !presence);
 }
 
@@ -2116,6 +2130,8 @@ static void prefs_matcher_criteria_select(GtkWidget *widget,
 				    MATCH_COMBO_IS_ENABLED(value));
 	prefs_matcher_enable_widget(matcher.case_checkbtn,
 				    MATCH_CASE_REGEXP(value));
+	prefs_matcher_enable_widget(matcher.word_checkbtn,
+				    MATCH_CASE_REGEXP(value));
 	prefs_matcher_enable_widget(matcher.regexp_checkbtn,
 				    MATCH_CASE_REGEXP(value));
 	prefs_matcher_enable_widget(matcher.test_btn,
@@ -2169,6 +2185,7 @@ static void prefs_matcher_criteria_select(GtkWidget *widget,
 		gtk_label_set_text(GTK_LABEL(matcher.match_label), _("Header"));
 		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.regexp_checkbtn), FALSE);
 		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.case_checkbtn), FALSE);
+	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.word_checkbtn), FALSE);
 		break;
 	case MATCH_LABEL:
 		gtk_combo_box_set_active(GTK_COMBO_BOX(matcher.color_optmenu), 0);
@@ -2186,6 +2203,7 @@ static void prefs_matcher_criteria_select(GtkWidget *widget,
 		gtk_label_set_text(GTK_LABEL(matcher.criteria_label2), _("in"));
 		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.regexp_checkbtn), FALSE);
 		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.case_checkbtn), FALSE);
+	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.word_checkbtn), FALSE);
 		prefs_matcher_second_criteria_sel(NULL, NULL);
 		break;	
 	case MATCH_SCORE:
@@ -2887,7 +2905,32 @@ static gboolean prefs_matcher_selected(GtkTreeSelection *selector,
 		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.regexp_checkbtn), TRUE);
 		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.case_checkbtn), FALSE);
 		break;
+
+	case MATCHTYPE_MATCHWORD:
+		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.regexp_checkbtn), FALSE);
+		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.case_checkbtn), TRUE);
+		break;
+
+	case MATCHTYPE_MATCHCASEWORD:
+		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.regexp_checkbtn), FALSE);
+		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.case_checkbtn), FALSE);
+		break;
+
+	case MATCHTYPE_REGEXPWORD:
+		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.regexp_checkbtn), TRUE);
+		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.case_checkbtn), TRUE);
+		break;
+
+	case MATCHTYPE_REGEXPCASEWORD:
+		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.regexp_checkbtn), TRUE);
+		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.case_checkbtn), FALSE);
+		break;
 	}
+	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.word_checkbtn),
+				     prop->matchtype == MATCHTYPE_MATCHWORD ||
+				     prop->matchtype == MATCHTYPE_MATCHCASEWORD ||
+				     prop->matchtype == MATCHTYPE_REGEXPWORD ||
+				     prop->matchtype == MATCHTYPE_REGEXPCASEWORD);
 
 	g_free(matcher_str);
 	return TRUE;

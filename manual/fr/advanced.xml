@@ -890,6 +890,18 @@
       </varlistentry>
       <varlistentry>
 	    <term>
+          <literal>filtering_word_extra_chars</literal>
+        </term>
+	    <listitem>
+	      <para>
+            Les caractères qui font partie d'un mot, en plus des lettres et des chiffres,
+            pour l'option <quote>Mot entier</quote> des conditions de filtrage et de traitement.
+            La valeur par défaut est '_'.
+	      </para>
+	    </listitem>
+      </varlistentry>
+      <varlistentry>
+	    <term>
           <literal>mh_compat_mode</literal>
         </term>
 	    <listitem>

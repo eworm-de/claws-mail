@@ -812,6 +812,16 @@
 	</listitem>
       </varlistentry>
       <varlistentry>
+	<term><literal>filtering_word_extra_chars</literal></term>
+	<listitem>
+	  <para>
+    The characters that count as part of a word, in addition to letters and
+    digits, for the <quote>Match whole word</quote> option of filtering and
+    processing conditions. Default value is '_'.
+	  </para>
+	</listitem>
+      </varlistentry>
+      <varlistentry>
 	<term><literal>mh_compat_mode</literal></term>
 	<listitem>
 	  <para>
