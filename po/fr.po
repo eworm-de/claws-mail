@@ -16244,6 +16244,10 @@ msgid "Delete action"
 msgstr "Supprimer l'action"
 
 #: src/prefs_actions.c:723
+#: src/prefs_actions.c:729
+msgid "Do you really want to delete the selected actions?"
+msgstr "Voulez-vous vraiment supprimer les actions sélectionnées ?"
+
 msgid "Do you really want to delete this action?"
 msgstr "Voulez-vous vraiment supprimer l'action sélectionnée ?"
 
@@ -18991,6 +18995,10 @@ msgid "Delete template"
 msgstr "Supprimer le modèle"
 
 #: src/prefs_template.c:897
+#: src/prefs_template.c:905
+msgid "Do you really want to delete the selected templates?"
+msgstr "Voulez-vous vraiment supprimer les modèles sélectionnés ?"
+
 msgid "Do you really want to delete this template?"
 msgstr "Voulez-vous vraiment supprimer le modèle sélectionné ?"
 

@@ -15,6 +15,16 @@
 	<quote>/Configuration/Actions...</quote> menu.
     </para>
     <para>
+	Several actions can be selected at once in the list of actions, with
+	<option>Ctrl</option>+click and <option>Shift</option>+click. The
+	buttons that move actions, and drag 'n' drop, then move the whole
+	selection as one block, keeping the order of the actions. In the menu
+	opened by a right-click on the list, <quote>Delete</quote> and
+	<quote>Duplicate</quote> apply to all the selected actions. While more
+	than one action is selected, the fields used to edit an action are
+	disabled.
+    </para>
+    <para>
         The <quote>Tools/Actions/</quote> menu will contain one submenu
 	item for each action that you have created. When you have selected
 	one or more messages in the Message List, or are viewing a message
@@ -111,6 +121,15 @@
 	the date, etc. When applying a template, the dynamic fields will be 
 	replaced with the relevant values. You can configure templates via 
 	the <quote>Tools</quote> menu.
+    </para><para>
+	Several templates can be selected at once in the list of templates,
+	with <option>Ctrl</option>+click and <option>Shift</option>+click. The
+	buttons that move templates, and drag 'n' drop, then move the whole
+	selection as one block, keeping the order of the templates. In the menu
+	opened by a right-click on the list, <quote>Delete</quote> and
+	<quote>Duplicate</quote> apply to all the selected templates. While
+	more than one template is selected, the fields used to edit a template
+	are disabled.
     </para><para>
 	When applying a template, you will be asked to <quote>Insert</quote>
 	or <quote>Replace</quote>, the difference between replacing and 

@@ -16,6 +16,17 @@
 	  configurer les actions via le menu <quote>Outils</quote>.
     </para>
     <para>
+	  Plusieurs actions peuvent être sélectionnées à la fois dans la liste
+	  des actions, avec <option>Ctrl</option>+clic et
+	  <option>Maj</option>+clic. Les boutons de déplacement des actions,
+	  ainsi que le glisser-déposer, déplacent alors toute la sélection d'un
+	  seul bloc, en conservant l'ordre des actions. Dans le menu ouvert par
+	  un clic droit sur la liste, <quote>Supprimer</quote> et
+	  <quote>Dupliquer</quote> s'appliquent à toutes les actions
+	  sélectionnées. Tant que plusieurs actions sont sélectionnées, les
+	  champs servant à modifier une action sont désactivés.
+    </para>
+    <para>
       D'autre part, il est possible d'ajouter des actions sur la barre d'outils.
 	  Pour cela, allez dans le menu <quote>Configuration/Préférences</quote>
 	  et sélectionnez <quote>Barres d'outils/Vue principale</quote>.
@@ -84,6 +95,17 @@
 	  Lorsque vous appliquez un modèle, les champs dynamiques sont remplacés
 	  par leurs valeurs. Vous pouvez configurer les modèles via le menu
 	  <quote>Outils</quote>.
+    </para>
+    <para>
+	  Plusieurs modèles peuvent être sélectionnés à la fois dans la liste
+	  des modèles, avec <option>Ctrl</option>+clic et
+	  <option>Maj</option>+clic. Les boutons de déplacement des modèles,
+	  ainsi que le glisser-déposer, déplacent alors toute la sélection d'un
+	  seul bloc, en conservant l'ordre des modèles. Dans le menu ouvert par
+	  un clic droit sur la liste, <quote>Supprimer</quote> et
+	  <quote>Dupliquer</quote> s'appliquent à tous les modèles
+	  sélectionnés. Tant que plusieurs modèles sont sélectionnés, les
+	  champs servant à modifier un modèle sont désactivés.
     </para>
     <para>
 	  L'utilisation d'un modèle se fait soit par insertion, soit par
