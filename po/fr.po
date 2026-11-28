@@ -16400,6 +16400,14 @@ msgstr ""
 msgid "D_uplicate"
 msgstr "_Dupliquer"
 
+#: src/prefs_filtering.c
+msgid "E_nable"
+msgstr "_Activer"
+
+#: src/prefs_filtering.c
+msgid "D_isable"
+msgstr "Désact_iver"
+
 #: src/prefs_actions.c:1224
 msgid "Current actions"
 msgstr "Actions enregistrées"

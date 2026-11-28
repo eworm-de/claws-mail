@@ -72,6 +72,10 @@ struct _Filtering {
 
 	GtkWidget *help_btn;
 	GtkWidget *ok_btn;
+	GtkWidget *edit_table;
+	GtkWidget *reg_btn;
+	GtkWidget *subst_btn;
+	GtkWidget *clear_btn;
 	GtkWidget *name_entry;
 	GtkWidget *account_label;
 	GtkWidget *account_combobox;
@@ -107,6 +111,8 @@ static void prefs_filtering_delete_cb	(gpointer action, gpointer data);
 static void prefs_filtering_delete_all_cb(gpointer action, gpointer data);
 static void prefs_filtering_clear_cb(gpointer action, gpointer data);
 static void prefs_filtering_duplicate_cb(gpointer action, gpointer data);
+static void prefs_filtering_enable_cb	(gpointer action, gpointer data);
+static void prefs_filtering_disable_cb	(gpointer action, gpointer data);
 static void prefs_filtering_top		(gpointer action, gpointer data);
 static void prefs_filtering_page_up	(gpointer action, gpointer data);
 static void prefs_filtering_up		(gpointer action, gpointer data);
@@ -474,7 +480,7 @@ static void prefs_filtering_create(void)
 	g_signal_connect(G_OBJECT (del_btn), "clicked",
 			G_CALLBACK(prefs_filtering_delete_cb), NULL);
 	CLAWS_SET_TIP(del_btn,
-			_("Delete the selected rule from the list"));
+			_("Delete the selected rule(s) from the list"));
 
 	clear_btn = gtkut_stock_button("edit-clear", _("C_lear"));
 	gtk_widget_show (clear_btn);
@@ -483,6 +489,16 @@ static void prefs_filtering_create(void)
 			G_CALLBACK(prefs_filtering_clear_cb), NULL);
 	CLAWS_SET_TIP(clear_btn,
 			_("Clear all the input fields in the dialog"));
+
+	/* the whole edit-field area (the Name/Account/Condition/Action grid,
+	   including its Define buttons) plus Add/Replace/Clear are greyed while
+	   several rules are selected (bulk mode); their sensitivity is maintained
+	   in prefs_filtering_row_selected() */
+	filtering.edit_table = table;
+	filtering.reg_btn = reg_btn;
+	filtering.subst_btn = subst_btn;
+	filtering.clear_btn = clear_btn;
+	gtk_widget_set_sensitive(subst_btn, FALSE);
 
 	cond_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
 	gtk_widget_show (cond_hbox);
@@ -513,7 +529,7 @@ static void prefs_filtering_create(void)
 	g_signal_connect(G_OBJECT (top_btn), "clicked",
 			 G_CALLBACK(prefs_filtering_top), NULL);
 	CLAWS_SET_TIP(top_btn,
-			_("Move the selected rule to the top"));
+			_("Move the selected rule(s) to the top"));
 
 #ifndef GENERIC_UMPC
 	page_up_btn = gtk_button_new_with_mnemonic (_("Page u_p"));
@@ -524,7 +540,7 @@ static void prefs_filtering_create(void)
 	g_signal_connect(G_OBJECT (page_up_btn), "clicked",
 			 G_CALLBACK(prefs_filtering_page_up), NULL);
 	CLAWS_SET_TIP(page_up_btn,
-			_("Move the selected rule one page up"));
+			_("Move the selected rule(s) one page up"));
 #endif
 
 	up_btn = gtkut_stock_button("go-up", _("_Up"));
@@ -533,7 +549,7 @@ static void prefs_filtering_create(void)
 	g_signal_connect(G_OBJECT (up_btn), "clicked",
 			 G_CALLBACK(prefs_filtering_up), NULL);
 	CLAWS_SET_TIP(up_btn,
-			_("Move the selected rule up"));
+			_("Move the selected rule(s) up"));
 
 	down_btn = gtkut_stock_button("go-down", _("_Down"));
 	gtk_widget_show (down_btn);
@@ -541,7 +557,7 @@ static void prefs_filtering_create(void)
 	g_signal_connect(G_OBJECT (down_btn), "clicked",
 			 G_CALLBACK(prefs_filtering_down), NULL);
 	CLAWS_SET_TIP(down_btn,
-			_("Move the selected rule down"));
+			_("Move the selected rule(s) down"));
 
 #ifndef GENERIC_UMPC
 	page_down_btn = gtk_button_new_with_mnemonic (_("Page dow_n"));
@@ -552,7 +568,7 @@ static void prefs_filtering_create(void)
 	g_signal_connect(G_OBJECT (page_down_btn), "clicked",
 			 G_CALLBACK(prefs_filtering_page_down), NULL);
 	CLAWS_SET_TIP(page_down_btn,
-			_("Move the selected rule one page down"));
+			_("Move the selected rule(s) one page down"));
 #endif
 
 	bottom_btn = gtkut_stock_button("go-bottom", _("_Bottom"));
@@ -561,7 +577,7 @@ static void prefs_filtering_create(void)
 	g_signal_connect(G_OBJECT (bottom_btn), "clicked",
 			 G_CALLBACK(prefs_filtering_bottom), NULL);
 	CLAWS_SET_TIP(bottom_btn,
-			_("Move the selected rule to the bottom"));
+			_("Move the selected rule(s) to the bottom"));
 
 	if (!geometry.min_height) {
 		geometry.min_width = 500;
@@ -1147,8 +1163,8 @@ static void prefs_filtering_register_cb(gpointer action, gpointer data)
 
 static void prefs_filtering_substitute_cb(gpointer action, gpointer data)
 {
-	gint selected_row = gtkut_list_view_get_selected_row
-		(filtering.cond_list_view);
+	gint selected_row = gtkut_list_view_get_single_selected_row
+		(GTK_TREE_VIEW(filtering.cond_list_view));
 	FilteringProp *prop;
 	gboolean enabled;
 	gchar *name;
@@ -1180,29 +1196,75 @@ static void prefs_filtering_substitute_cb(gpointer action, gpointer data)
 	modified = TRUE;
 }
 
+static void prefs_filtering_set_enabled(gboolean enabled)
+{
+	GtkTreeView *list_view = GTK_TREE_VIEW(filtering.cond_list_view);
+	GtkTreeModel *model = gtk_tree_view_get_model(list_view);
+	gint *sel;
+	gint k, i;
+
+	sel = gtkut_list_view_get_selected_rows(list_view, &k);
+	if (sel == NULL)
+		return;
+
+	for (i = 0; i < k; i++) {
+		GtkTreeIter iter;
+
+		if (gtk_tree_model_iter_nth_child(model, &iter, NULL, sel[i]))
+			gtk_list_store_set(GTK_LIST_STORE(model), &iter,
+					   PREFS_FILTERING_ENABLED, enabled, -1);
+	}
+
+	g_free(sel);
+	modified = TRUE;
+}
+
+static void prefs_filtering_enable_cb(gpointer action, gpointer data)
+{
+	prefs_filtering_set_enabled(TRUE);
+}
+
+static void prefs_filtering_disable_cb(gpointer action, gpointer data)
+{
+	prefs_filtering_set_enabled(FALSE);
+}
+
 static void prefs_filtering_delete_cb(gpointer action, gpointer data)
 {
 	GtkTreeView *list_view = GTK_TREE_VIEW(filtering.cond_list_view);
-	GtkTreeModel *model;
-	GtkTreeIter iter;
-	gint selected_row;
-	
-	selected_row = gtkut_list_view_get_selected_row(filtering.cond_list_view);
-	if (selected_row <= 0) 
-		return;	
+	GtkTreeModel *model = gtk_tree_view_get_model(list_view);
+	GList *iters = NULL, *cur;
+	gint *sel;
+	gint k, i;
+
+	sel = gtkut_list_view_get_selected_rows(list_view, &k);
+	if (sel == NULL)
+		return;
 
 	if (alertpanel(_("Delete rule"),
-		       _("Do you really want to delete this rule?"),
+		       k > 1 ? _("Do you really want to delete the selected rules?")
+			     : _("Do you really want to delete this rule?"),
 		       NULL, _("_Cancel"), "edit-delete", _("D_elete"), NULL, NULL,
-		       ALERTFOCUS_SECOND) == G_ALERTDEFAULT)
+		       ALERTFOCUS_SECOND) == G_ALERTDEFAULT) {
+		g_free(sel);
 		return;
+	}
 
-	model = gtk_tree_view_get_model(list_view);	
-	if (!gtk_tree_model_iter_nth_child(model, &iter, NULL, selected_row))
-		return;
+	/* grab iterators first (a list store keeps them valid across removals),
+	   so shifting row numbers do not matter while deleting */
+	for (i = 0; i < k; i++) {
+		GtkTreeIter *iter = g_new(GtkTreeIter, 1);
 
-	gtk_list_store_remove(GTK_LIST_STORE(model), &iter);
+		if (gtk_tree_model_iter_nth_child(model, iter, NULL, sel[i]))
+			iters = g_list_prepend(iters, iter);
+		else
+			g_free(iter);
+	}
+	for (cur = iters; cur != NULL; cur = cur->next)
+		gtk_list_store_remove(GTK_LIST_STORE(model), (GtkTreeIter *)cur->data);
+	g_list_free_full(iters, g_free);
 
+	g_free(sel);
 	prefs_filtering_reset_dialog();
 	modified = TRUE;
 }
@@ -1231,182 +1293,85 @@ static void prefs_filtering_clear_cb(gpointer action, gpointer data)
 
 static void prefs_filtering_duplicate_cb(gpointer action, gpointer data)
 {
-	gint selected_row = gtkut_list_view_get_selected_row
-		(filtering.cond_list_view);	
-	FilteringProp *prop;
-	gboolean enabled;
-	gchar *name;
-	gint account_id;
+	GtkTreeView *list_view = GTK_TREE_VIEW(filtering.cond_list_view);
+	gint *sel;
+	gint k, i;
 
-	if (selected_row <= 0) 
-		return;	
-	
-	prop = prefs_filtering_dialog_to_filtering(TRUE);
-	if (prop == NULL)
+	sel = gtkut_list_view_get_selected_rows(list_view, &k);
+	if (sel == NULL)
 		return;
 
-	/* prop->emabled is always TRUE here, re-use the value from the selected row 
-	   as we don't substitute this value from dialog */
-	prefs_filtering_list_view_get_rule_info(
-			filtering.cond_list_view, selected_row,
-			&enabled, &name, &account_id);
-	g_free(name); /* We're not using this. */
-	prop->enabled = enabled;
+	/* insert the copies from the bottom up so the not-yet-processed row
+	   numbers stay valid as rows are inserted */
+	for (i = k - 1; i >= 0; i--) {
+		FilteringProp *prop;
+		gchar *rule_str;
+		gchar *name = NULL;
+		gboolean enabled = TRUE;
+		gint account_id = 0;
 
-	prefs_filtering_list_view_set_row(-selected_row-2, prop);
-	
-	filteringprop_free(prop);
+		rule_str = prefs_filtering_list_view_get_rule(GTK_WIDGET(list_view),
+				sel[i]);
+		if (rule_str == NULL)
+			continue;
 
+		prefs_filtering_list_view_get_rule_info(GTK_WIDGET(list_view),
+				sel[i], &enabled, &name, &account_id);
+
+		prop = matcher_parser_get_filtering(rule_str);
+		if (prop != NULL) {
+			if (prop->name != NULL)
+				g_free(prop->name);
+			prop->name = g_strdup(name);
+			prop->account_id = account_id;
+			prop->enabled = enabled;
+			prefs_filtering_list_view_set_row(-sel[i]-2, prop);
+			filteringprop_free(prop);
+		}
+		g_free(name);
+		g_free(rule_str);
+	}
+
+	g_free(sel);
 	prefs_filtering_reset_dialog();
 	modified = TRUE;
 }
 
+static void prefs_filtering_move_selected(GtkutListMove move)
+{
+	if (gtkut_list_view_move_selected_rows(
+			GTK_TREE_VIEW(filtering.cond_list_view), move))
+		modified = TRUE;
+}
+
 static void prefs_filtering_top(gpointer action, gpointer data)
 {
-	gint row;
-	GtkTreeIter top, sel;
-	GtkTreeModel *model;
-
-	row = gtkut_list_view_get_selected_row(filtering.cond_list_view);
-	if (row <= 1) 
-		return;
-
-	model = gtk_tree_view_get_model(GTK_TREE_VIEW(filtering.cond_list_view));		
-	
-	if (!gtk_tree_model_iter_nth_child(model, &top, NULL, 0)
-	||  !gtk_tree_model_iter_nth_child(model, &sel, NULL, row))
-		return;
-
-	gtk_list_store_move_after(GTK_LIST_STORE(model), &sel, &top);
-	gtkut_list_view_select_row(filtering.cond_list_view, 1);
-	modified = TRUE;
+	prefs_filtering_move_selected(GTKUT_LIST_MOVE_TOP);
 }
 
 static void prefs_filtering_page_up(gpointer action, gpointer data)
 {
-	gint row, target_row;
-	GtkTreeIter selected, target;
-	GtkTreeModel *model;
-	GtkTreePath *path;
-	GdkRectangle cell_rect, view_rect;
-
-	model = gtk_tree_view_get_model(GTK_TREE_VIEW(filtering.cond_list_view));	
-	row = gtkut_list_view_get_selected_row(filtering.cond_list_view);
-	if (row <= 1)
-		return;
-
-	if (!gtk_tree_model_iter_nth_child(model, &selected, NULL, row))
-		return;
-
-	/* compute number of rows per page (approximation) */
-	path = gtk_tree_model_get_path(model, &selected);
-	gtk_tree_view_get_cell_area(GTK_TREE_VIEW(filtering.cond_list_view), path, NULL, &cell_rect);
-	gtk_tree_view_get_visible_rect(GTK_TREE_VIEW(filtering.cond_list_view), &view_rect);
-	gtk_tree_path_free(path);
-	target_row = row - (view_rect.height/cell_rect.height);
-	if (target_row < 1)
-		target_row = 1;
-
-	if (!gtk_tree_model_iter_nth_child(model, &target, NULL, target_row))
-		return;
-	gtk_list_store_move_before(GTK_LIST_STORE(model), &selected, &target);
-	gtkut_list_view_select_row(filtering.cond_list_view, target_row);
-	modified = TRUE;
+	prefs_filtering_move_selected(GTKUT_LIST_MOVE_PAGE_UP);
 }
+
 static void prefs_filtering_up(gpointer action, gpointer data)
 {
-	gint row;
-	GtkTreeIter top, sel;
-	GtkTreeModel *model;
-
-	row = gtkut_list_view_get_selected_row(filtering.cond_list_view);
-	if (row <= 1) 
-		return;
-		
-	model = gtk_tree_view_get_model(GTK_TREE_VIEW(filtering.cond_list_view));	
-
-	if (!gtk_tree_model_iter_nth_child(model, &top, NULL, row - 1)
-	||  !gtk_tree_model_iter_nth_child(model, &sel, NULL, row))
-		return;
-
-	gtk_list_store_swap(GTK_LIST_STORE(model), &top, &sel);
-	gtkut_list_view_select_row(filtering.cond_list_view, row - 1);
-	modified = TRUE;
+	prefs_filtering_move_selected(GTKUT_LIST_MOVE_UP);
 }
 
 static void prefs_filtering_down(gpointer action, gpointer data)
 {
-	gint row, n_rows;
-	GtkTreeIter top, sel;
-	GtkTreeModel *model;
-
-	model = gtk_tree_view_get_model(GTK_TREE_VIEW(filtering.cond_list_view));	
-	n_rows = gtk_tree_model_iter_n_children(model, NULL);
-	row = gtkut_list_view_get_selected_row(filtering.cond_list_view);
-	if (row < 1 || row >= n_rows - 1)
-		return;
-
-	if (!gtk_tree_model_iter_nth_child(model, &top, NULL, row)
-	||  !gtk_tree_model_iter_nth_child(model, &sel, NULL, row + 1))
-		return;
-			
-	gtk_list_store_swap(GTK_LIST_STORE(model), &top, &sel);
-	gtkut_list_view_select_row(filtering.cond_list_view, row + 1);
-	modified = TRUE;
+	prefs_filtering_move_selected(GTKUT_LIST_MOVE_DOWN);
 }
 
 static void prefs_filtering_page_down(gpointer action, gpointer data)
 {
-	gint row, target_row, n_rows;
-	GtkTreeIter selected, target;
-	GtkTreeModel *model;
-	GtkTreePath *path;
-	GdkRectangle cell_rect, view_rect;
-
-	model = gtk_tree_view_get_model(GTK_TREE_VIEW(filtering.cond_list_view));	
-	n_rows = gtk_tree_model_iter_n_children(model, NULL);
-	row = gtkut_list_view_get_selected_row(filtering.cond_list_view);
-	if (row < 1 || row >= n_rows -1)
-		return;
-
-	if (!gtk_tree_model_iter_nth_child(model, &selected, NULL, row))
-		return;
-
-	/* compute number of rows per page (approximation) */
-	path = gtk_tree_model_get_path(model, &selected);
-	gtk_tree_view_get_cell_area(GTK_TREE_VIEW(filtering.cond_list_view), path, NULL, &cell_rect);
-	gtk_tree_view_get_visible_rect(GTK_TREE_VIEW(filtering.cond_list_view), &view_rect);
-	gtk_tree_path_free(path);
-	target_row = row + (view_rect.height/cell_rect.height);
-	if (target_row > n_rows-1)
-		target_row = n_rows-1;
-
-	if (!gtk_tree_model_iter_nth_child(model, &target, NULL, target_row))
-		return;
-	gtk_list_store_move_after(GTK_LIST_STORE(model), &selected, &target);
-	gtkut_list_view_select_row(filtering.cond_list_view, target_row);
-	modified = TRUE;
+	prefs_filtering_move_selected(GTKUT_LIST_MOVE_PAGE_DOWN);
 }
 
 static void prefs_filtering_bottom(gpointer action, gpointer data)
 {
-	gint row, n_rows;
-	GtkTreeIter top, sel;
-	GtkTreeModel *model;
-
-	model = gtk_tree_view_get_model(GTK_TREE_VIEW(filtering.cond_list_view));	
-	n_rows = gtk_tree_model_iter_n_children(model, NULL);
-	row = gtkut_list_view_get_selected_row(filtering.cond_list_view);
-	if (row < 1 || row >= n_rows - 1)
-		return;
-
-	if (!gtk_tree_model_iter_nth_child(model, &top, NULL, row)
-	||  !gtk_tree_model_iter_nth_child(model, &sel, NULL, n_rows - 1))
-		return;
-
-	gtk_list_store_move_after(GTK_LIST_STORE(model), &top, &sel);		
-	gtkut_list_view_select_row(filtering.cond_list_view, n_rows - 1);
-	modified = TRUE;
+	prefs_filtering_move_selected(GTKUT_LIST_MOVE_BOTTOM);
 }
 
 static void prefs_filtering_select_set(FilteringProp *prop)
@@ -1689,6 +1654,8 @@ static GtkActionEntry prefs_filtering_popup_entries[] =
 	{"PrefsFilteringPopup/Delete",		NULL, N_("_Delete"), NULL, NULL, G_CALLBACK(prefs_filtering_delete_cb) },
 	{"PrefsFilteringPopup/DeleteAll",	NULL, N_("Delete _all"), NULL, NULL, G_CALLBACK(prefs_filtering_delete_all_cb) },
 	{"PrefsFilteringPopup/Duplicate",	NULL, N_("D_uplicate"), NULL, NULL, G_CALLBACK(prefs_filtering_duplicate_cb) },
+	{"PrefsFilteringPopup/Enable",		NULL, N_("E_nable"), NULL, NULL, G_CALLBACK(prefs_filtering_enable_cb) },
+	{"PrefsFilteringPopup/Disable",		NULL, N_("D_isable"), NULL, NULL, G_CALLBACK(prefs_filtering_disable_cb) },
 #ifdef GENERIC_UMPC
 	{"PrefsFilteringPopup/---",		NULL, "---", NULL, NULL, NULL },
 	{"PrefsFilteringPopup/PageUp",		NULL, N_("Move one page up"), NULL, NULL, G_CALLBACK(prefs_filtering_page_up) },
@@ -1699,71 +1666,115 @@ static GtkActionEntry prefs_filtering_popup_entries[] =
 static void prefs_filtering_row_selected(GtkTreeSelection *selection,
 					 GtkTreeView *list_view)
 {
-	GtkTreePath *path;
-	GtkTreeIter iter;
 	GtkTreeModel *model;
-	
-	if (!gtk_tree_selection_get_selected(selection, &model, &iter))
+	GList *paths;
+	gint *sel;
+	gint k, count;
+	gboolean multi;
+
+	count = gtk_tree_selection_count_selected_rows(selection);
+	multi = (count > 1);
+
+	/* the edit-field area (Name/Account/Condition/Action grid + its Define
+	   buttons) and the Add/Clear buttons are usable only while at most one
+	   rule is selected (bulk mode disables editing); Replace additionally
+	   needs exactly one existing rule (not the "(New)" row) */
+	sel = gtkut_list_view_get_selected_rows(list_view, &k);
+	gtk_widget_set_sensitive(filtering.edit_table, !multi);
+	gtk_widget_set_sensitive(filtering.reg_btn, !multi);
+	gtk_widget_set_sensitive(filtering.clear_btn, !multi);
+	gtk_widget_set_sensitive(filtering.subst_btn, (sel != NULL && k == 1));
+	g_free(sel);
+
+	/* only a single selected rule is reflected into the edit fields; with
+	   none or several selected the fields are cleared, since the bulk
+	   actions (move/delete/duplicate/enable) operate on the whole set */
+	if (count != 1) {
+		prefs_filtering_reset_dialog();
 		return;
-	
-	path = gtk_tree_model_get_path(model, &iter);
-	prefs_filtering_select_row(list_view, path);
-	gtk_tree_path_free(path);
+	}
+
+	paths = gtk_tree_selection_get_selected_rows(selection, &model);
+	if (paths != NULL) {
+		prefs_filtering_select_row(list_view, (GtkTreePath *)paths->data);
+		g_list_free_full(paths, (GDestroyNotify)gtk_tree_path_free);
+	}
 }
 
 static gint prefs_filtering_list_btn_pressed(GtkWidget *widget, GdkEventButton *event,
 				    GtkTreeView *list_view)
 {
-	if (event) {
-		/* left- or right-button click */
-		if (event->button == 1 || event->button == 3) {
+	if (event == NULL)
+		return FALSE;
+
+	/* left-button selection (including Ctrl/Shift multi-select and the
+	   drag of a multiple selection) is left to GtkTreeView and
+	   gtkut_list_view_drag_rows(); the edit fields follow through the
+	   "changed" handler */
+
+	/* right-button click */
+	if (event->button == 3) {
+		GtkTreeModel *model = gtk_tree_view_get_model(list_view);
+		GtkTreeSelection *selection = gtk_tree_view_get_selection(list_view);
+		GtkTreeIter iter;
+		gboolean non_empty;
+		gint *sel;
+		gint k;
+
+		/* for a real mouse click (widget != NULL): if the row under the
+		   pointer is not part of the current selection, select just it;
+		   an already-selected row keeps the whole (possibly multiple)
+		   selection so the menu acts on all of it */
+		if (widget != NULL) {
 			GtkTreePath *path = NULL;
 
-			if (gtk_tree_view_get_path_at_pos( list_view, event->x, event->y,
-								&path, NULL, NULL, NULL)) {
-				prefs_filtering_select_row(list_view, path);
+			if (gtk_tree_view_get_path_at_pos(list_view, event->x, event->y,
+							  &path, NULL, NULL, NULL)) {
+				if (!gtk_tree_selection_path_is_selected(selection, path)) {
+					gtk_tree_selection_unselect_all(selection);
+					gtk_tree_selection_select_path(selection, path);
+				}
 			}
 			if (path)
 				gtk_tree_path_free(path);
 		}
 
-		/* right-button click */
-		if (event->button == 3) {
-			GtkTreeModel *model = gtk_tree_view_get_model(list_view);
-			GtkTreeIter iter;
-			gboolean non_empty;
-			gint row;
-
-			if (!prefs_filtering_popup_menu) {
-				prefs_filtering_popup_action = cm_menu_create_action_group("PrefsFilteringPopup", prefs_filtering_popup_entries,
-					G_N_ELEMENTS(prefs_filtering_popup_entries), (gpointer)list_view);
-				MENUITEM_ADDUI("/Menus", "PrefsFilteringPopup", "PrefsFilteringPopup", GTK_UI_MANAGER_MENU)
-				MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "Delete", "PrefsFilteringPopup/Delete", GTK_UI_MANAGER_MENUITEM)
-				MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "DeleteAll", "PrefsFilteringPopup/DeleteAll", GTK_UI_MANAGER_MENUITEM)
-				MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "Duplicate", "PrefsFilteringPopup/Duplicate", GTK_UI_MANAGER_MENUITEM)
+		if (!prefs_filtering_popup_menu) {
+			prefs_filtering_popup_action = cm_menu_create_action_group("PrefsFilteringPopup", prefs_filtering_popup_entries,
+				G_N_ELEMENTS(prefs_filtering_popup_entries), (gpointer)list_view);
+			MENUITEM_ADDUI("/Menus", "PrefsFilteringPopup", "PrefsFilteringPopup", GTK_UI_MANAGER_MENU)
+			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "Delete", "PrefsFilteringPopup/Delete", GTK_UI_MANAGER_MENUITEM)
+			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "DeleteAll", "PrefsFilteringPopup/DeleteAll", GTK_UI_MANAGER_MENUITEM)
+			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "Duplicate", "PrefsFilteringPopup/Duplicate", GTK_UI_MANAGER_MENUITEM)
+			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "SepEnable", NULL, GTK_UI_MANAGER_SEPARATOR)
+			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "Enable", "PrefsFilteringPopup/Enable", GTK_UI_MANAGER_MENUITEM)
+			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "Disable", "PrefsFilteringPopup/Disable", GTK_UI_MANAGER_MENUITEM)
 #ifdef GENERIC_UMPC
-				MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "Separator1", "PrefsFilteringPopup/---", GTK_UI_MANAGER_SEPARATOR)
-				MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "PageUp", "PrefsFilteringPopup/PageUp", GTK_UI_MANAGER_MENUITEM)
-				MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "PageDown", "PrefsFilteringPopup/PageDown", GTK_UI_MANAGER_MENUITEM)
+			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "Separator1", "PrefsFilteringPopup/---", GTK_UI_MANAGER_SEPARATOR)
+			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "PageUp", "PrefsFilteringPopup/PageUp", GTK_UI_MANAGER_MENUITEM)
+			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "PageDown", "PrefsFilteringPopup/PageDown", GTK_UI_MANAGER_MENUITEM)
 #endif
-				prefs_filtering_popup_menu = gtk_menu_item_get_submenu(GTK_MENU_ITEM(
-					gtk_ui_manager_get_widget(gtkut_ui_manager(), "/Menus/PrefsFilteringPopup")) );
-			}
-
-			/* grey out some popup menu items if there is no selected row */
-			row = gtkut_list_view_get_selected_row(GTK_WIDGET(list_view));
-			cm_menu_set_sensitive("PrefsFilteringPopup/Delete", (row > 0));
-			cm_menu_set_sensitive("PrefsFilteringPopup/Duplicate", (row > 0));
-
-			/* grey out seom popup menu items if there is no row
-			   (not counting the (New) one at row 0) */
-			non_empty = gtk_tree_model_get_iter_first(model, &iter);
-			if (non_empty)
-				non_empty = gtk_tree_model_iter_next(model, &iter);
-			cm_menu_set_sensitive("PrefsFilteringPopup/DeleteAll", non_empty);
-
-			gtk_menu_popup_at_pointer(GTK_MENU(prefs_filtering_popup_menu), NULL);
+			prefs_filtering_popup_menu = gtk_menu_item_get_submenu(GTK_MENU_ITEM(
+				gtk_ui_manager_get_widget(gtkut_ui_manager(), "/Menus/PrefsFilteringPopup")) );
 		}
+
+		/* grey out the per-selection items when no rule row is selected */
+		sel = gtkut_list_view_get_selected_rows(list_view, &k);
+		cm_menu_set_sensitive("PrefsFilteringPopup/Delete", (sel != NULL));
+		cm_menu_set_sensitive("PrefsFilteringPopup/Duplicate", (sel != NULL));
+		cm_menu_set_sensitive("PrefsFilteringPopup/Enable", (sel != NULL));
+		cm_menu_set_sensitive("PrefsFilteringPopup/Disable", (sel != NULL));
+		g_free(sel);
+
+		/* grey out some popup menu items if there is no row
+		   (not counting the (New) one at row 0) */
+		non_empty = gtk_tree_model_get_iter_first(model, &iter);
+		if (non_empty)
+			non_empty = gtk_tree_model_iter_next(model, &iter);
+		cm_menu_set_sensitive("PrefsFilteringPopup/DeleteAll", non_empty);
+
+		gtk_menu_popup_at_pointer(GTK_MENU(prefs_filtering_popup_menu), NULL);
+		return TRUE;
 	}
 	return FALSE;
 }
@@ -1779,6 +1790,11 @@ static gboolean prefs_filtering_list_popup_menu(GtkWidget *widget, gpointer data
 	prefs_filtering_list_btn_pressed(NULL, &event, list_view);
 
 	return TRUE;
+}
+
+static void prefs_filtering_list_moved(GtkTreeView *list_view, gpointer data)
+{
+	modified = TRUE;
 }
 
 /*!
@@ -1805,8 +1821,14 @@ static GtkWidget *prefs_filtering_list_view_create(void)
 	gtk_tree_view_set_reorderable(list_view, TRUE);
 	gtkut_list_view_keep_first_row(list_view);
 	
+	/* drag-and-drop reordering of the selected rule(s): the reorderable
+	   mode above provides the drag source, the drop highlight and the
+	   auto-scroll; gtkut_list_view_drag_rows() moves a multiple selection
+	   as a whole */
+	gtkut_list_view_drag_rows(list_view, prefs_filtering_list_moved, NULL);
+
 	selector = gtk_tree_view_get_selection(list_view);
-	gtk_tree_selection_set_mode(selector, GTK_SELECTION_BROWSE);
+	gtk_tree_selection_set_mode(selector, GTK_SELECTION_MULTIPLE);
 	g_signal_connect(G_OBJECT(selector), "changed",
 			 G_CALLBACK(prefs_filtering_row_selected), list_view);
 

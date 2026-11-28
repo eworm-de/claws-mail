@@ -137,6 +137,17 @@
 	utile pour vos contacts réguliers et personnels, et <quote>avec À</quote>
 	est utile pour séparer les messages que vous recevez sur différents comptes.
     </para>
+    <para>
+	Plusieurs règles peuvent être sélectionnées à la fois dans la liste des
+	règles, avec <option>Ctrl</option>+clic et <option>Maj</option>+clic.
+	Les boutons de déplacement des règles, ainsi que le glisser-déposer,
+	déplacent alors toute la sélection d'un seul bloc, en conservant l'ordre
+	des règles. Dans le menu ouvert par un clic droit sur la liste,
+	<quote>Supprimer</quote>, <quote>Dupliquer</quote>,
+	<quote>Activer</quote> et <quote>Désactiver</quote> s'appliquent à
+	toutes les règles sélectionnées. Tant que plusieurs règles sont
+	sélectionnées, les champs servant à modifier une règle sont désactivés.
+    </para>
   </section>
   <section id="handling_searching">
     <title>Recherche</title>

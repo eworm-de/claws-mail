@@ -149,6 +149,16 @@
 	whereas <quote>by To</quote> is more useful to sort mails sent to your
 	different accounts.
     </para>
+    <para>
+	Several rules can be selected at once in the rules list, with
+	<option>Ctrl</option>+click and <option>Shift</option>+click. The
+	buttons that move rules, and drag 'n' drop, then move the whole
+	selection as one block, keeping the order of the rules. In the menu
+	opened by a right-click on the list, <quote>Delete</quote>,
+	<quote>Duplicate</quote>, <quote>Enable</quote> and
+	<quote>Disable</quote> apply to all the selected rules. While more than
+	one rule is selected, the fields used to edit a rule are disabled.
+    </para>
   </section>
 
   <section id="handling_searching">
