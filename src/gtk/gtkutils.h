@@ -205,6 +205,26 @@ void gtkut_list_view_keep_first_row(GtkTreeView *list_view);
 GtkUIManager *gtkut_create_ui_manager(void);
 GtkUIManager *gtkut_ui_manager(void);
 
+typedef enum {
+	GTKUT_LIST_MOVE_TOP,
+	GTKUT_LIST_MOVE_PAGE_UP,
+	GTKUT_LIST_MOVE_UP,
+	GTKUT_LIST_MOVE_DOWN,
+	GTKUT_LIST_MOVE_PAGE_DOWN,
+	GTKUT_LIST_MOVE_BOTTOM
+} GtkutListMove;
+
+typedef void (*GtkutListMovedFunc)(GtkTreeView *list_view, gpointer data);
+
+gint *gtkut_list_view_get_selected_rows(GtkTreeView *list_view, gint *n_rows);
+gint gtkut_list_view_get_single_selected_row(GtkTreeView *list_view);
+gboolean gtkut_list_view_move_rows_to(GtkTreeView *list_view,
+				      gint *rows, gint n_rows, gint target);
+gboolean gtkut_list_view_move_selected_rows(GtkTreeView *list_view,
+					    GtkutListMove move);
+void gtkut_list_view_drag_rows(GtkTreeView *list_view,
+			       GtkutListMovedFunc moved, gpointer data);
+
 GdkPixbuf *claws_load_pixbuf_fitting(GdkPixbuf *pixbuf, gboolean inline_img,
 				     gboolean fit_img_height,
 				     int box_width, int box_height);

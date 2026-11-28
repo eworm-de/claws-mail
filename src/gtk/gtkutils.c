@@ -1613,6 +1613,345 @@ GtkUIManager *gtkut_ui_manager(void)
 	return gui_manager;
 }
 
+static gint gtkut_cmp_gint(gconstpointer a, gconstpointer b, gpointer data)
+{
+	return *(const gint *)a - *(const gint *)b;
+}
+
+/*!
+ *\brief	Return the selected rows, first row excluded, sorted ascending
+ *		(to be g_free()d), or NULL with *n_rows set to 0.
+ */
+gint *gtkut_list_view_get_selected_rows(GtkTreeView *list_view, gint *n_rows)
+{
+	GtkTreeModel *model = gtk_tree_view_get_model(list_view);
+	GtkTreeSelection *selection = gtk_tree_view_get_selection(list_view);
+	GList *paths, *cur;
+	gint *rows;
+	gint i = 0;
+
+	*n_rows = 0;
+	paths = gtk_tree_selection_get_selected_rows(selection, &model);
+	if (paths == NULL)
+		return NULL;
+
+	rows = g_malloc(g_list_length(paths) * sizeof(gint));
+	for (cur = paths; cur != NULL; cur = cur->next) {
+		gint row = gtk_tree_path_get_indices((GtkTreePath *)cur->data)[0];
+
+		if (row > 0)
+			rows[i++] = row;
+	}
+	g_list_free_full(paths, (GDestroyNotify)gtk_tree_path_free);
+
+	if (i == 0) {
+		g_free(rows);
+		return NULL;
+	}
+
+	g_qsort_with_data(rows, i, sizeof(gint), gtkut_cmp_gint, NULL);
+	*n_rows = i;
+	return rows;
+}
+
+/*!
+ *\brief	Return the selected row when exactly one row other than the
+ *		first is selected, -1 otherwise.
+ */
+gint gtkut_list_view_get_single_selected_row(GtkTreeView *list_view)
+{
+	gint *rows;
+	gint n_rows;
+	gint row;
+
+	rows = gtkut_list_view_get_selected_rows(list_view, &n_rows);
+	if (rows == NULL)
+		return -1;
+
+	row = (n_rows == 1) ? rows[0] : -1;
+	g_free(rows);
+	return row;
+}
+
+/*!
+ *\brief	Move rows (sorted, first row excluded) as one block starting
+ *		at target, in their order, then select and show the block.
+ *		Return TRUE if the order changed.
+ */
+gboolean gtkut_list_view_move_rows_to(GtkTreeView *list_view,
+				      gint *rows, gint n_rows, gint target)
+{
+	GtkTreeModel *model = gtk_tree_view_get_model(list_view);
+	GtkTreeSelection *selection = gtk_tree_view_get_selection(list_view);
+	GtkTreeIter iter;
+	gboolean *is_sel;
+	gint *order;
+	gint n, i, si, oi;
+	gboolean changed = FALSE;
+
+	n = gtk_tree_model_iter_n_children(model, NULL);
+	if (target > n - n_rows)
+		target = n - n_rows;
+	if (target < 1)
+		target = 1;
+
+	is_sel = g_malloc0(n * sizeof(gboolean));
+	for (i = 0; i < n_rows; i++)
+		is_sel[rows[i]] = TRUE;
+
+	/* the block takes [target, target + n_rows - 1], the other rows keep
+	   their order around it */
+	order = g_malloc(n * sizeof(gint));
+	si = 0;
+	oi = 0;
+	for (i = 0; i < n; i++) {
+		if (i >= target && i < target + n_rows) {
+			order[i] = rows[si++];
+		} else {
+			while (oi < n && is_sel[oi])
+				oi++;
+			order[i] = oi++;
+		}
+		if (order[i] != i)
+			changed = TRUE;
+	}
+
+	if (changed)
+		gtk_list_store_reorder(GTK_LIST_STORE(model), order);
+
+	gtk_tree_selection_unselect_all(selection);
+	for (i = target; i < target + n_rows; i++) {
+		if (gtk_tree_model_iter_nth_child(model, &iter, NULL, i))
+			gtk_tree_selection_select_iter(selection, &iter);
+	}
+	if (gtk_tree_model_iter_nth_child(model, &iter, NULL, target)) {
+		GtkTreePath *path = gtk_tree_model_get_path(model, &iter);
+
+		gtk_tree_view_scroll_to_cell(list_view, path, NULL, FALSE, 0.0, 0.0);
+		gtk_tree_path_free(path);
+	}
+
+	g_free(order);
+	g_free(is_sel);
+	return changed;
+}
+
+/*!
+ *\brief	Number of rows a page holds: visible height / height of row.
+ */
+static gint gtkut_list_view_page_rows(GtkTreeView *list_view, gint row)
+{
+	GtkTreeModel *model = gtk_tree_view_get_model(list_view);
+	GtkTreeIter iter;
+	GtkTreePath *path;
+	GdkRectangle cell_rect, view_rect;
+	gint rows = 1;
+
+	if (!gtk_tree_model_iter_nth_child(model, &iter, NULL, row))
+		return rows;
+
+	path = gtk_tree_model_get_path(model, &iter);
+	gtk_tree_view_get_cell_area(list_view, path, NULL, &cell_rect);
+	gtk_tree_view_get_visible_rect(list_view, &view_rect);
+	gtk_tree_path_free(path);
+	if (cell_rect.height > 0)
+		rows = view_rect.height / cell_rect.height;
+	return MAX(rows, 1);
+}
+
+/*!
+ *\brief	Move the selected rows (first row excluded) as one block (see
+ *		GtkutListMove). Return TRUE if the order changed.
+ */
+gboolean gtkut_list_view_move_selected_rows(GtkTreeView *list_view,
+					    GtkutListMove move)
+{
+	GtkTreeModel *model = gtk_tree_view_get_model(list_view);
+	gint *rows;
+	gint n_rows, target;
+	gboolean changed;
+
+	rows = gtkut_list_view_get_selected_rows(list_view, &n_rows);
+	if (rows == NULL)
+		return FALSE;
+
+	switch (move) {
+	case GTKUT_LIST_MOVE_TOP:
+		target = 1;
+		break;
+	case GTKUT_LIST_MOVE_PAGE_UP:
+		target = rows[0] - gtkut_list_view_page_rows(list_view, rows[0]);
+		break;
+	case GTKUT_LIST_MOVE_UP:
+		target = rows[0] - 1;
+		break;
+	case GTKUT_LIST_MOVE_DOWN:
+		target = rows[n_rows - 1] - n_rows + 2;
+		break;
+	case GTKUT_LIST_MOVE_PAGE_DOWN:
+		target = rows[n_rows - 1] - n_rows + 1
+			 + gtkut_list_view_page_rows(list_view, rows[0]);
+		break;
+	default:
+		target = gtk_tree_model_iter_n_children(model, NULL) - n_rows;
+		break;
+	}
+
+	changed = gtkut_list_view_move_rows_to(list_view, rows, n_rows, target);
+	g_free(rows);
+	return changed;
+}
+
+static gboolean gtkut_list_view_freeze_selection(GtkTreeSelection *selection,
+						 GtkTreeModel *model,
+						 GtkTreePath *path,
+						 gboolean path_currently_selected,
+						 gpointer data)
+{
+	return FALSE;
+}
+
+/*!
+ *\brief	End a press frozen by gtkut_list_view_drag_rows_press(), and
+ *		select just the pressed row if select_pressed.
+ */
+static void gtkut_list_view_drag_rows_press_end(GtkTreeView *list_view,
+						gboolean select_pressed)
+{
+	GtkTreeSelection *selection = gtk_tree_view_get_selection(list_view);
+	GtkTreePath *path;
+
+	path = g_object_get_data(G_OBJECT(list_view), "gtkut_press_path");
+	if (path == NULL)
+		return;
+
+	gtk_tree_selection_set_select_function(selection, NULL, NULL, NULL);
+	if (select_pressed) {
+		gtk_tree_selection_unselect_all(selection);
+		gtk_tree_selection_select_path(selection, path);
+	}
+	g_object_set_data(G_OBJECT(list_view), "gtkut_press_path", NULL);
+}
+
+/*!
+ *\brief	A plain left press inside a multiple selection would reduce it
+ *		to the pressed row: freeze it until the release or the drag.
+ */
+static gboolean gtkut_list_view_drag_rows_press(GtkWidget *widget,
+						GdkEventButton *event,
+						gpointer data)
+{
+	GtkTreeView *list_view = GTK_TREE_VIEW(widget);
+	GtkTreeSelection *selection = gtk_tree_view_get_selection(list_view);
+	GtkTreePath *path = NULL;
+
+	if (event->button != 1 || event->type != GDK_BUTTON_PRESS
+			|| (event->state & (GDK_CONTROL_MASK | GDK_SHIFT_MASK)))
+		return FALSE;
+
+	gtkut_list_view_drag_rows_press_end(list_view, FALSE);
+	if (gtk_tree_view_get_path_at_pos(list_view, event->x, event->y,
+					  &path, NULL, NULL, NULL)
+			&& gtk_tree_selection_count_selected_rows(selection) > 1
+			&& gtk_tree_selection_path_is_selected(selection, path)) {
+		gtk_tree_selection_set_select_function(selection,
+				gtkut_list_view_freeze_selection, NULL, NULL);
+		g_object_set_data_full(G_OBJECT(list_view), "gtkut_press_path",
+				       path, (GDestroyNotify)gtk_tree_path_free);
+		path = NULL;
+	}
+	if (path != NULL)
+		gtk_tree_path_free(path);
+	return FALSE;
+}
+
+static gboolean gtkut_list_view_drag_rows_release(GtkWidget *widget,
+						  GdkEventButton *event,
+						  gpointer data)
+{
+	if (event->button == 1)
+		gtkut_list_view_drag_rows_press_end(GTK_TREE_VIEW(widget), TRUE);
+	return FALSE;
+}
+
+static void gtkut_list_view_drag_rows_begin(GtkWidget *widget,
+					    GdkDragContext *context,
+					    gpointer data)
+{
+	gtkut_list_view_drag_rows_press_end(GTK_TREE_VIEW(widget), FALSE);
+}
+
+/*!
+ *\brief	Drop the selected rows as one block before or after the row
+ *		under the pointer, or at the end below the last row.
+ */
+static gboolean gtkut_list_view_drag_rows_drop(GtkWidget *widget,
+					       GdkDragContext *context,
+					       gint x, gint y, guint time,
+					       gpointer data)
+{
+	GtkTreeView *list_view = GTK_TREE_VIEW(widget);
+	GtkTreeModel *model = gtk_tree_view_get_model(list_view);
+	GtkTreePath *path = NULL;
+	GtkTreeViewDropPosition pos;
+	GtkutListMovedFunc moved;
+	gint *rows;
+	gint n_rows, i, ip, target;
+
+	rows = gtkut_list_view_get_selected_rows(list_view, &n_rows);
+	if (rows == NULL) {
+		gtk_drag_finish(context, FALSE, FALSE, time);
+		return TRUE;
+	}
+
+	/* insertion point: the row the block is dropped in front of */
+	if (gtk_tree_view_get_dest_row_at_pos(list_view, x, y, &path, &pos)) {
+		ip = gtk_tree_path_get_indices(path)[0];
+		if (pos == GTK_TREE_VIEW_DROP_AFTER
+				|| pos == GTK_TREE_VIEW_DROP_INTO_OR_AFTER)
+			ip++;
+		gtk_tree_path_free(path);
+	} else {
+		ip = gtk_tree_model_iter_n_children(model, NULL);
+	}
+
+	target = ip;
+	for (i = 0; i < n_rows; i++) {
+		if (rows[i] < ip)
+			target--;
+	}
+
+	moved = (GtkutListMovedFunc)g_object_get_data(G_OBJECT(list_view),
+						       "gtkut_moved_func");
+	if (gtkut_list_view_move_rows_to(list_view, rows, n_rows, target)
+			&& moved != NULL)
+		moved(list_view, data);
+	g_free(rows);
+
+	gtk_drag_finish(context, TRUE, FALSE, time);
+	return TRUE;
+}
+
+/*!
+ *\brief	Let a reorderable multiple-selection list drag its whole
+ *		selection as one block; moved (if not NULL) is called when the
+ *		order changed. Handlers that refuse some drops must be
+ *		connected before this.
+ */
+void gtkut_list_view_drag_rows(GtkTreeView *list_view,
+			       GtkutListMovedFunc moved, gpointer data)
+{
+	g_object_set_data(G_OBJECT(list_view), "gtkut_moved_func", moved);
+	g_signal_connect(G_OBJECT(list_view), "button-press-event",
+			 G_CALLBACK(gtkut_list_view_drag_rows_press), NULL);
+	g_signal_connect(G_OBJECT(list_view), "button-release-event",
+			 G_CALLBACK(gtkut_list_view_drag_rows_release), NULL);
+	g_signal_connect(G_OBJECT(list_view), "drag-begin",
+			 G_CALLBACK(gtkut_list_view_drag_rows_begin), NULL);
+	g_signal_connect(G_OBJECT(list_view), "drag-drop",
+			 G_CALLBACK(gtkut_list_view_drag_rows_drop), data);
+}
+
 typedef struct _ClawsIOClosure ClawsIOClosure;
 
 struct _ClawsIOClosure
