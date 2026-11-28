@@ -1085,7 +1085,16 @@ static void prefs_filtering_set_dialog(const gchar *header, const gchar *key)
 		
 		gtk_entry_set_text(GTK_ENTRY(filtering.cond_entry), match_str);
 		g_free(match_str);
+
+		/* only the count: selecting a matching rule would load it into
+		   the edit fields, mixing it with the condition prepared above */
+		prefs_filtering_search_update_feedback();
+		return;
 	}
+
+	/* the search text is kept from the previous opening: search the
+	   reloaded rules again (selects the first match) */
+	prefs_filtering_search_move(TRUE, TRUE);
 }
 
 static void prefs_filtering_reset_dialog(void)
@@ -1231,7 +1240,8 @@ static void prefs_filtering_search_set_error_tint(gboolean error)
 
 /* Count the matching rules and locate the selected one among them, then show
    that as "i/total" (or "No match"), tint the entry with the quicksearch error
-   colours when nothing matches, and enable the prev/next buttons accordingly.
+   colours when nothing matches, and enable the prev/next buttons when they can
+   move to another match.
    Called after every search move, so the feedback always describes what the
    list is currently showing. */
 static void prefs_filtering_search_update_feedback(void)
@@ -1285,8 +1295,11 @@ static void prefs_filtering_search_update_feedback(void)
 		prefs_filtering_search_set_error_tint(FALSE);
 	}
 
-	gtk_widget_set_sensitive(filtering.search_prev_btn, total > 0);
-	gtk_widget_set_sensitive(filtering.search_next_btn, total > 0);
+	/* moving is pointless when the only match is already the selected row */
+	gtk_widget_set_sensitive(filtering.search_prev_btn,
+				 total > 1 || (total == 1 && index == 0));
+	gtk_widget_set_sensitive(filtering.search_next_btn,
+				 total > 1 || (total == 1 && index == 0));
 }
 
 static void prefs_filtering_search_prev_btn_cb(GtkButton *button, gpointer data)
@@ -2349,6 +2362,11 @@ static void prefs_filtering_row_selected(GtkTreeSelection *selection,
 	gtk_widget_set_sensitive(filtering.clear_btn, !multi);
 	gtk_widget_set_sensitive(filtering.subst_btn, (sel != NULL && k == 1));
 	g_free(sel);
+
+	/* the search count ("i/total") and the prev/next buttons depend on
+	   the selected rule */
+	if (filtering.search_entry != NULL)
+		prefs_filtering_search_update_feedback();
 
 	/* only a single selected rule is reflected into the edit fields; with
 	   none or several selected the fields are cleared, since the bulk
