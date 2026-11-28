@@ -67,6 +67,13 @@ enum {
 	N_PREFS_FILTERING_COLUMNS
 };
 
+enum {
+	PREFS_FILTERING_SEARCH_ANY,
+	PREFS_FILTERING_SEARCH_NAME,
+	PREFS_FILTERING_SEARCH_ACCOUNT,
+	PREFS_FILTERING_SEARCH_RULE
+};
+
 struct _Filtering {
 	GtkWidget *window;
 
@@ -85,6 +92,14 @@ struct _Filtering {
 
 	GtkWidget *cond_list_view;
 
+	GtkWidget *search_entry;
+	GtkWidget *search_scope_combo;
+	GtkWidget *search_prev_btn;
+	GtkWidget *search_next_btn;
+	GtkWidget *search_count_label;
+	/* tints search_entry when nothing matches; owned by its style context */
+	GtkCssProvider *search_entry_css;
+
 	GtkTreeViewColumn *account_name_column;
 };
 
@@ -102,9 +117,28 @@ static void prefs_filtering_set_dialog	(const gchar *header,
 static void prefs_filtering_set_list	(void);
 
 /* callback functions */
-static gboolean prefs_filtering_search_func_cb (GtkTreeModel *model, gint column, 
-						const gchar *key, GtkTreeIter *iter, 
-						gpointer search_data);
+static gboolean prefs_filtering_list_key_pressed(GtkWidget *widget,
+						 GdkEventKey *event,
+						 gpointer data);
+static gboolean prefs_filtering_search_row_match(GtkTreeModel *model,
+						 GtkTreeIter *iter,
+						 gint scope,
+						 const gchar *key);
+static void prefs_filtering_search_move		(gboolean forward,
+						 gboolean include_current);
+static void prefs_filtering_search_changed_cb	(GtkSearchEntry *entry,
+						 gpointer data);
+static void prefs_filtering_search_next_cb	(GtkSearchEntry *entry,
+						 gpointer data);
+static void prefs_filtering_search_prev_cb	(GtkSearchEntry *entry,
+						 gpointer data);
+static void prefs_filtering_search_scope_cb	(GtkComboBox *combo,
+						 gpointer data);
+static void prefs_filtering_search_update_feedback(void);
+static void prefs_filtering_search_prev_btn_cb	(GtkButton *button,
+						 gpointer data);
+static void prefs_filtering_search_next_btn_cb	(GtkButton *button,
+						 gpointer data);
 static void prefs_filtering_register_cb	(gpointer action, gpointer data);
 static void prefs_filtering_substitute_cb	(gpointer action, gpointer data);
 static void prefs_filtering_delete_cb	(gpointer action, gpointer data);
@@ -325,6 +359,18 @@ static void prefs_filtering_create(void)
 	GtkWidget *del_btn;
 	GtkWidget *clear_btn;
 
+	GtkWidget *search_hbox;
+	GtkWidget *search_label;
+	GtkWidget *search_entry;
+	GtkWidget *search_scope_combo;
+	GtkWidget *search_nav_box;
+	GtkWidget *search_spacer;
+	GtkSizeGroup *search_sizegroup;
+	GtkWidget *search_prev_btn;
+	GtkWidget *search_next_btn;
+	GtkWidget *search_count_label;
+	GtkCssProvider *search_entry_css;
+
 	GtkWidget *cond_hbox;
 	GtkWidget *cond_scrolledwin;
 	GtkWidget *cond_list_view;
@@ -500,6 +546,87 @@ static void prefs_filtering_create(void)
 	filtering.clear_btn = clear_btn;
 	gtk_widget_set_sensitive(subst_btn, FALSE);
 
+	/* incremental search bar, right-aligned above the rules list; jumps to
+	 * (selects) the next matching rule without hiding any row, so the rule
+	 * order and the move up/down logic are left untouched */
+	search_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+	gtk_widget_show (search_hbox);
+	gtk_box_pack_start (GTK_BOX (vbox), search_hbox, FALSE, FALSE, 0);
+
+	/* packed with pack_end, i.e. right to left: a spacer standing in for the
+	   reorder button column (so the bar ends where the rules list ends, not at
+	   the dialog border), then the nav buttons, the match counter and the
+	   entry. The spacer is tied to the button column's width further down. */
+	search_spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+	gtk_widget_show (search_spacer);
+	gtk_box_pack_end (GTK_BOX (search_hbox), search_spacer, FALSE, FALSE, 0);
+
+	/* packed with pack_end, i.e. right to left: the nav buttons sit at the
+	   right edge, then the match counter, then the entry */
+	search_nav_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+	gtk_style_context_add_class(gtk_widget_get_style_context(search_nav_box),
+				    GTK_STYLE_CLASS_LINKED);
+	gtk_widget_show (search_nav_box);
+	gtk_box_pack_end (GTK_BOX (search_hbox), search_nav_box, FALSE, FALSE, 0);
+
+	search_prev_btn = gtk_button_new();
+	gtk_button_set_image(GTK_BUTTON(search_prev_btn),
+			gtk_image_new_from_icon_name("go-up", GTK_ICON_SIZE_BUTTON));
+	gtk_widget_set_sensitive(search_prev_btn, FALSE);
+	gtk_widget_show (search_prev_btn);
+	gtk_box_pack_start (GTK_BOX (search_nav_box), search_prev_btn, FALSE, FALSE, 0);
+	CLAWS_SET_TIP(search_prev_btn, _("Previous match (Shift+Ctrl+G)"));
+	g_signal_connect(G_OBJECT (search_prev_btn), "clicked",
+			 G_CALLBACK(prefs_filtering_search_prev_btn_cb), NULL);
+
+	search_next_btn = gtk_button_new();
+	gtk_button_set_image(GTK_BUTTON(search_next_btn),
+			gtk_image_new_from_icon_name("go-down", GTK_ICON_SIZE_BUTTON));
+	gtk_widget_set_sensitive(search_next_btn, FALSE);
+	gtk_widget_show (search_next_btn);
+	gtk_box_pack_start (GTK_BOX (search_nav_box), search_next_btn, FALSE, FALSE, 0);
+	CLAWS_SET_TIP(search_next_btn, _("Next match (Ctrl+G)"));
+	g_signal_connect(G_OBJECT (search_next_btn), "clicked",
+			 G_CALLBACK(prefs_filtering_search_next_btn_cb), NULL);
+
+	search_count_label = gtk_label_new("");
+	gtk_widget_show (search_count_label);
+	gtk_box_pack_end (GTK_BOX (search_hbox), search_count_label, FALSE, FALSE, 0);
+
+	search_entry = gtk_search_entry_new();
+	gtk_widget_show (search_entry);
+	/* the no-match tint goes through CSS: gtk_widget_modify_base() has no
+	   visible effect on entries with current GTK3 themes */
+	search_entry_css = gtk_css_provider_new();
+	gtk_style_context_add_provider(gtk_widget_get_style_context(search_entry),
+			GTK_STYLE_PROVIDER(search_entry_css),
+			GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+	g_object_unref(search_entry_css);
+	gtk_box_pack_end (GTK_BOX (search_hbox), search_entry, FALSE, FALSE, 0);
+	CLAWS_SET_TIP(search_entry,
+			_("Type to jump to the next matching rule; press Enter or Ctrl+G "
+			  "for the next match, Shift+Ctrl+G for the previous one"));
+	g_signal_connect(G_OBJECT (search_entry), "search-changed",
+			 G_CALLBACK(prefs_filtering_search_changed_cb), NULL);
+	g_signal_connect(G_OBJECT (search_entry), "activate",
+			 G_CALLBACK(prefs_filtering_search_next_cb), NULL);
+	g_signal_connect(G_OBJECT (search_entry), "next-match",
+			 G_CALLBACK(prefs_filtering_search_next_cb), NULL);
+	g_signal_connect(G_OBJECT (search_entry), "previous-match",
+			 G_CALLBACK(prefs_filtering_search_prev_cb), NULL);
+
+	search_scope_combo = combobox_text_new(FALSE, _("Any"), _("Name"),
+			_("Account"), _("Rule"), NULL);
+	gtk_box_pack_end (GTK_BOX (search_hbox), search_scope_combo, FALSE, FALSE, 0);
+	CLAWS_SET_TIP(search_scope_combo,
+			_("Which column(s) to search in"));
+	g_signal_connect(G_OBJECT (search_scope_combo), "changed",
+			 G_CALLBACK(prefs_filtering_search_scope_cb), NULL);
+
+	search_label = gtk_label_new(_("Find:"));
+	gtk_widget_show (search_label);
+	gtk_box_pack_end (GTK_BOX (search_hbox), search_label, FALSE, FALSE, 0);
+
 	cond_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
 	gtk_widget_show (cond_hbox);
 	gtk_box_pack_start (GTK_BOX (vbox), cond_hbox, TRUE, TRUE, 0);
@@ -522,6 +649,15 @@ static void prefs_filtering_create(void)
 	btn_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
 	gtk_widget_show (btn_vbox);
 	gtk_box_pack_start (GTK_BOX (cond_hbox), btn_vbox, FALSE, FALSE, 0);
+
+	/* keep the search bar's right edge level with the rules list: the spacer
+	   above takes the same width as this button column, and the 8px spacing of
+	   both boxes then matches too */
+	search_sizegroup = gtk_size_group_new(GTK_SIZE_GROUP_HORIZONTAL);
+	gtk_size_group_add_widget(search_sizegroup, search_spacer);
+	gtk_size_group_add_widget(search_sizegroup, btn_vbox);
+	g_object_set_data_full(G_OBJECT(search_hbox), "search-sizegroup",
+			       search_sizegroup, g_object_unref);
 
 	top_btn = gtkut_stock_button("go-top", _("_Top"));
 	gtk_widget_show (top_btn);
@@ -599,6 +735,12 @@ static void prefs_filtering_create(void)
 	filtering.cond_entry     = cond_entry;
 	filtering.action_entry   = action_entry;
 	filtering.cond_list_view = cond_list_view;
+	filtering.search_entry   = search_entry;
+	filtering.search_entry_css = search_entry_css;
+	filtering.search_scope_combo = search_scope_combo;
+	filtering.search_prev_btn = search_prev_btn;
+	filtering.search_next_btn = search_next_btn;
+	filtering.search_count_label = search_count_label;
 	filtering.account_label  = account_label;
 }
 
@@ -906,27 +1048,234 @@ static void prefs_filtering_reset_dialog(void)
 	gtk_entry_set_text(GTK_ENTRY(filtering.action_entry), "");
 }
 
-static gboolean prefs_filtering_search_func_cb (GtkTreeModel *model, gint column, const gchar *key, 
-						GtkTreeIter *iter, gpointer search_data) 
+static gboolean prefs_filtering_search_row_match(GtkTreeModel *model, GtkTreeIter *iter,
+						gint scope, const gchar *key)
 {
-	gchar *store_string;
-	gboolean retval;
-	GtkTreePath *path;
+	gboolean match = FALSE;
+	gboolean has_prop = FALSE;
+	gchar *name = NULL;
+	gchar *account = NULL;
+	gchar *rule = NULL;
 
-	gtk_tree_model_get (model, iter, column, &store_string, -1);
+	gtk_tree_model_get(model, iter,
+			   PREFS_FILTERING_NAME, &name,
+			   PREFS_FILTERING_ACCOUNT_NAME, &account,
+			   PREFS_FILTERING_RULE, &rule,
+			   PREFS_FILTERING_PROP, &has_prop,
+			   -1);
 
-	if (!store_string || !key) return FALSE;
+	/* the first row is the "(New)" placeholder (PROP == FALSE); never match it */
+	if (has_prop) {
+		if ((scope == PREFS_FILTERING_SEARCH_ANY || scope == PREFS_FILTERING_SEARCH_NAME)
+				&& name && strcasestr(name, key))
+			match = TRUE;
+		else if ((scope == PREFS_FILTERING_SEARCH_ANY || scope == PREFS_FILTERING_SEARCH_ACCOUNT)
+				&& account && strcasestr(account, key))
+			match = TRUE;
+		else if ((scope == PREFS_FILTERING_SEARCH_ANY || scope == PREFS_FILTERING_SEARCH_RULE)
+				&& rule && strcasestr(rule, key))
+			match = TRUE;
+	}
 
+	g_free(name);
+	g_free(account);
+	g_free(rule);
 
-	retval = (g_ascii_strncasecmp (key, store_string, strlen(key)) != 0);
+	return match;
+}
 
-	g_free(store_string);
-	debug_print("selecting row\n");
-	path = gtk_tree_model_get_path(model, iter);
-	prefs_filtering_select_row(GTK_TREE_VIEW(filtering.cond_list_view), path);
-	gtk_tree_path_free(path);
+static void prefs_filtering_search_move(gboolean forward, gboolean include_current)
+{
+	GtkTreeView *list_view = GTK_TREE_VIEW(filtering.cond_list_view);
+	GtkTreeModel *model = gtk_tree_view_get_model(list_view);
+	const gchar *key;
+	gint scope;
+	gint n_rows;
+	gint cur;
+	gint first;
+	gint i;
+	gint row;
+	GtkTreeIter iter;
 
-	return retval;
+	key = gtk_entry_get_text(GTK_ENTRY(filtering.search_entry));
+	if (key == NULL || *key == '\0') {
+		prefs_filtering_search_update_feedback();
+		return;
+	}
+
+	n_rows = gtk_tree_model_iter_n_children(model, NULL);
+	if (n_rows <= 0)
+		return;
+
+	scope = gtk_combo_box_get_active(GTK_COMBO_BOX(filtering.search_scope_combo));
+	if (scope < 0)
+		scope = PREFS_FILTERING_SEARCH_ANY;
+
+	cur = gtkut_list_view_get_single_selected_row(GTK_TREE_VIEW(filtering.cond_list_view));
+	if (cur < 0)
+		first = forward ? 0 : n_rows - 1;
+	else if (include_current)
+		first = cur;
+	else
+		first = forward ? cur + 1 : cur - 1;
+
+	for (i = 0; i < n_rows; i++) {
+		if (forward)
+			row = (first + i) % n_rows;
+		else
+			row = ((first - i) % n_rows + n_rows) % n_rows;
+
+		if (!gtk_tree_model_iter_nth_child(model, &iter, NULL, row))
+			continue;
+
+		if (prefs_filtering_search_row_match(model, &iter, scope, key)) {
+			GtkTreePath *path;
+
+			gtkut_list_view_select_row(filtering.cond_list_view, row);
+			path = gtk_tree_model_get_path(model, &iter);
+			gtk_tree_view_scroll_to_cell(list_view, path, NULL, FALSE, 0.0, 0.0);
+			gtk_tree_path_free(path);
+			prefs_filtering_search_update_feedback();
+			return;
+		}
+	}
+
+	/* nothing matched: the selection stays where it is, the feedback says so */
+	prefs_filtering_search_update_feedback();
+}
+
+static void prefs_filtering_search_changed_cb(GtkSearchEntry *entry, gpointer data)
+{
+	prefs_filtering_search_move(TRUE, TRUE);
+}
+
+static void prefs_filtering_search_next_cb(GtkSearchEntry *entry, gpointer data)
+{
+	prefs_filtering_search_move(TRUE, FALSE);
+}
+
+static void prefs_filtering_search_prev_cb(GtkSearchEntry *entry, gpointer data)
+{
+	prefs_filtering_search_move(FALSE, FALSE);
+}
+
+/* Tint the search entry with the colours configured for a failed quick search
+   (error TRUE), or remove the tint (error FALSE). */
+static void prefs_filtering_search_set_error_tint(gboolean error)
+{
+	gchar *bg;
+	gchar *fg;
+	gchar *css;
+
+	if (!error) {
+		gtk_css_provider_load_from_data(filtering.search_entry_css, "", -1, NULL);
+		return;
+	}
+
+	bg = gdk_rgba_to_string(&prefs_common.color[COL_QS_ERROR_BG]);
+	fg = gdk_rgba_to_string(&prefs_common.color[COL_QS_ERROR]);
+	css = g_strdup_printf("entry { background: %s; color: %s; }", bg, fg);
+	gtk_css_provider_load_from_data(filtering.search_entry_css, css, -1, NULL);
+	g_free(css);
+	g_free(fg);
+	g_free(bg);
+}
+
+/* Count the matching rules and locate the selected one among them, then show
+   that as "i/total" (or "No match"), tint the entry with the quicksearch error
+   colours when nothing matches, and enable the prev/next buttons accordingly.
+   Called after every search move, so the feedback always describes what the
+   list is currently showing. */
+static void prefs_filtering_search_update_feedback(void)
+{
+	GtkTreeView *list_view = GTK_TREE_VIEW(filtering.cond_list_view);
+	GtkTreeModel *model = gtk_tree_view_get_model(list_view);
+	const gchar *key;
+	gchar *text;
+	gint scope;
+	gint n_rows;
+	gint total = 0;
+	gint index = 0;
+	gint sel;
+	gint i;
+	GtkTreeIter iter;
+
+	key = gtk_entry_get_text(GTK_ENTRY(filtering.search_entry));
+
+	if (key == NULL || *key == '\0') {
+		gtk_label_set_text(GTK_LABEL(filtering.search_count_label), "");
+		prefs_filtering_search_set_error_tint(FALSE);
+		gtk_widget_set_sensitive(filtering.search_prev_btn, FALSE);
+		gtk_widget_set_sensitive(filtering.search_next_btn, FALSE);
+		return;
+	}
+
+	scope = gtk_combo_box_get_active(GTK_COMBO_BOX(filtering.search_scope_combo));
+	if (scope < 0)
+		scope = PREFS_FILTERING_SEARCH_ANY;
+
+	sel = gtkut_list_view_get_single_selected_row(list_view);
+	n_rows = gtk_tree_model_iter_n_children(model, NULL);
+
+	for (i = 0; i < n_rows; i++) {
+		if (!gtk_tree_model_iter_nth_child(model, &iter, NULL, i))
+			continue;
+		if (!prefs_filtering_search_row_match(model, &iter, scope, key))
+			continue;
+		total++;
+		if (i == sel)
+			index = total;
+	}
+
+	if (total == 0) {
+		gtk_label_set_text(GTK_LABEL(filtering.search_count_label), _("No match"));
+		prefs_filtering_search_set_error_tint(TRUE);
+	} else {
+		text = g_strdup_printf("%d/%d", index, total);
+		gtk_label_set_text(GTK_LABEL(filtering.search_count_label), text);
+		g_free(text);
+		prefs_filtering_search_set_error_tint(FALSE);
+	}
+
+	gtk_widget_set_sensitive(filtering.search_prev_btn, total > 0);
+	gtk_widget_set_sensitive(filtering.search_next_btn, total > 0);
+}
+
+static void prefs_filtering_search_prev_btn_cb(GtkButton *button, gpointer data)
+{
+	prefs_filtering_search_move(FALSE, FALSE);
+}
+
+static void prefs_filtering_search_next_btn_cb(GtkButton *button, gpointer data)
+{
+	prefs_filtering_search_move(TRUE, FALSE);
+}
+
+static void prefs_filtering_search_scope_cb(GtkComboBox *combo, gpointer data)
+{
+	prefs_filtering_search_move(TRUE, TRUE);
+}
+
+static gboolean prefs_filtering_list_key_pressed(GtkWidget *widget, GdkEventKey *event,
+						gpointer data)
+{
+	guint32 uc;
+
+	/* a printable keystroke on the rules list starts a search in the search
+	 * bar (replaces the former GtkTreeView type-ahead, which was Name-only
+	 * and prefix-only): grab the bar and forward the key so it lands there */
+	if (event && (event->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK)) == 0) {
+		uc = gdk_keyval_to_unicode(event->keyval);
+		if (uc != 0 && g_unichar_isgraph(uc)
+				&& !gtk_widget_has_focus(filtering.search_entry)) {
+			gtk_widget_grab_focus(filtering.search_entry);
+			gtk_editable_set_position(GTK_EDITABLE(filtering.search_entry), -1);
+			gtk_widget_event(filtering.search_entry, (GdkEvent *) event);
+			return TRUE;
+		}
+	}
+
+	return FALSE;
 }
 
 static void prefs_filtering_set_list(void)
@@ -1817,6 +2166,8 @@ static GtkWidget *prefs_filtering_list_view_create(void)
 			 G_CALLBACK(prefs_filtering_list_popup_menu), list_view);
 	g_signal_connect(G_OBJECT(list_view), "button-press-event",
 			G_CALLBACK(prefs_filtering_list_btn_pressed), list_view);
+	g_signal_connect(G_OBJECT(list_view), "key-press-event",
+			G_CALLBACK(prefs_filtering_list_key_pressed), NULL);
 
 	gtk_tree_view_set_reorderable(list_view, TRUE);
 	gtkut_list_view_keep_first_row(list_view);
@@ -1906,9 +2257,11 @@ static void prefs_filtering_create_list_view_columns(GtkWidget *list_view)
 		 "text", PREFS_FILTERING_RULE,
 		 NULL);
 
-	gtk_tree_view_set_search_column(GTK_TREE_VIEW(list_view), PREFS_FILTERING_NAME);
-	gtk_tree_view_set_search_equal_func(GTK_TREE_VIEW(list_view), prefs_filtering_search_func_cb , NULL, NULL);
-	
+	/* the search bar (above the list) is the only search mechanism; disable
+	 * GtkTreeView's built-in type-ahead popup so typing is routed to the bar
+	 * by prefs_filtering_list_key_pressed() instead */
+	gtk_tree_view_set_enable_search(GTK_TREE_VIEW(list_view), FALSE);
+
 	gtk_tree_view_append_column(GTK_TREE_VIEW(list_view), column);		
 }
 

@@ -135,6 +135,23 @@
 	also be reordered by drag 'n' drop.
     </para>
     <para>
+	Above the rules list there is a search bar, which helps to find a rule in
+	a long list. The combo box at its right selects what is searched:
+	<quote>Any</quote> (the default), <quote>Name</quote>,
+	<quote>Account</quote> or <quote>Rule</quote>. Matching is a
+	case-insensitive substring search, and the next matching rule is selected
+	as you type. Press <option>Enter</option> or <option>Ctrl+g</option> to
+	jump to the following match, and <option>Shift+Ctrl+g</option> to jump to
+	the previous one; the two arrow buttons at the right of the bar do the
+	same with the mouse. The search wraps around at the end of the list. The
+	label between the entry and the arrows shows the position of the selected
+	rule among the matches and their total, for example <quote>3/12</quote>,
+	or <quote>No match</quote> when nothing matches, in which case the entry
+	is also tinted with the colours configured for a failed quick search.
+	Typing while the rules list has the focus moves the focus to the search
+	bar and starts the search there.
+    </para>
+    <para>
 	There is also a quick method of creating filtering rules based on the
 	selected message. After selecting a mail of the type you want to filter,
 	choose <quote>Create filter rule...</quote> from the

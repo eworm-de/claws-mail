@@ -123,6 +123,27 @@
 	de la liste (ou par glisser-déposer).
     </para>
     <para>
+	Au-dessus de la liste des règles se trouve une barre de recherche, qui
+	permet de retrouver une règle dans une longue liste. La liste déroulante
+	située à sa droite choisit ce sur quoi porte la recherche&nbsp;:
+	<quote>Quelconque</quote> (par défaut), <quote>Nom</quote>,
+	<quote>Compte</quote> ou <quote>Règle</quote>. La recherche porte sur une
+	sous-chaîne, sans distinction de casse, et la règle correspondante
+	suivante est sélectionnée au fur et à mesure de la saisie. Appuyez sur
+	<option>Entrée</option> ou <option>Ctrl+g</option> pour passer à la
+	correspondance suivante, et sur <option>Maj+Ctrl+g</option> pour revenir
+	à la précédente&nbsp;; les deux boutons fléchés situés à droite de la
+	barre font de même à la souris. La recherche reprend au début de la liste
+	lorsque la fin est atteinte. L'étiquette située entre le champ de saisie
+	et les flèches indique la position de la règle sélectionnée parmi les
+	correspondances ainsi que leur nombre total, par exemple
+	<quote>3/12</quote>, ou <quote>Aucune correspondance</quote> lorsque rien
+	ne correspond&nbsp;; dans ce cas, le champ de saisie prend également les
+	couleurs configurées pour une recherche rapide en échec. Saisir du texte
+	alors que la liste des règles est active déplace la saisie vers la barre
+	de recherche et y démarre la recherche.
+    </para>
+    <para>
 	Il existe aussi une méthode rapide de création de règles de filtrage en
 	se basant sur le message actuellement sélectionné. Après avoir
 	sélectionné un message pour lequel vous voulez créer une règle,
