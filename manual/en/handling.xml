@@ -176,6 +176,20 @@
 	<quote>Disable</quote> apply to all the selected rules. While more than
 	one rule is selected, the fields used to edit a rule are disabled.
     </para>
+    <para>
+	Rules can also be copied or moved to another list of rules, for example
+	from the filtering rules to the processing rules of a folder: the
+	right-click menu of the rules list offers <quote>Cut</quote>,
+	<quote>Copy</quote> and <quote>Paste</quote>, also available with
+	<option>Ctrl+x</option>, <option>Ctrl+c</option> and
+	<option>Ctrl+v</option> while the list has the focus. The copied rules
+	are kept until Claws Mail exits, so they can be pasted into a list opened
+	later. Pasted rules are inserted after the last selected rule, or at the
+	end of the list when no rule is selected. Cut rules are only removed from
+	their list once they have been pasted and the dialogue where they were
+	pasted has been closed with <quote>OK</quote>; until then, nothing is
+	lost.
+    </para>
   </section>
 
   <section id="handling_searching">

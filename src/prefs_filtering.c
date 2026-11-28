@@ -109,6 +109,25 @@ static Filtering  filtering;
 
 static GSList ** p_processing_list = NULL;
 
+/* session clipboard of copied rules (deep-copied FilteringProp*), shared across
+   the modal, single-instance dialog's successive openings so rules can be
+   copied or moved between filtering/processing contexts */
+static GtkutListClip filtering_clip = { NULL, (GDestroyNotify)filteringprop_free };
+static gboolean cur_per_account = FALSE;
+
+/* Cut is deferred and transactional: Cut only buffers the rules (removing
+   nothing) and flags the clipboard as a "cut", remembering the source list;
+   Paste arms the move; the source rules are removed and re-serialized only when
+   the target dialog is closed with OK (prefs_filtering_ok -> commit_cut). So a
+   Cancel, a forgotten paste, a crash or quitting Claws never lose data -- the
+   source is untouched until the move commits. */
+static gboolean clip_is_cut = FALSE;      /* buffer holds a cut (pending move) */
+static GSList **clip_source_global = NULL; /* global source list (never freed) */
+static gchar *clip_source_id = NULL;       /* folder source, kept by identifier so
+                                              it is re-resolved (never dereferenced
+                                              stale) at commit time */
+static gboolean pending_cut_commit = FALSE; /* a paste in this dialog armed it */
+
 /* widget creating functions */
 static void prefs_filtering_create		(void);
 
@@ -147,6 +166,9 @@ static void prefs_filtering_clear_cb(gpointer action, gpointer data);
 static void prefs_filtering_duplicate_cb(gpointer action, gpointer data);
 static void prefs_filtering_enable_cb	(gpointer action, gpointer data);
 static void prefs_filtering_disable_cb	(gpointer action, gpointer data);
+static void prefs_filtering_cut_cb	(gpointer action, gpointer data);
+static void prefs_filtering_copy_cb	(gpointer action, gpointer data);
+static void prefs_filtering_paste_cb	(gpointer action, gpointer data);
 static void prefs_filtering_top		(gpointer action, gpointer data);
 static void prefs_filtering_page_up	(gpointer action, gpointer data);
 static void prefs_filtering_up		(gpointer action, gpointer data);
@@ -252,6 +274,8 @@ void prefs_filtering_open(GSList ** p_processing,
 	}
 
         p_processing_list = p_processing;
+        cur_per_account = per_account_filtering;
+        pending_cut_commit = FALSE;   /* fresh session: no move armed yet */
         
 	prefs_filtering_set_dialog(header, key);
 	if (per_account_filtering) {
@@ -787,7 +811,25 @@ void prefs_filtering_rename_path(const gchar *old_path, const gchar *new_path)
 	rename_path(pre_global_processing, old_path, new_path);
 	rename_path(post_global_processing, old_path, new_path);
 	rename_path(filtering_rules, old_path, new_path);
-        
+	/* keep clipboard rules' action destinations in sync with the rename */
+	rename_path(filtering_clip.items, old_path, new_path);
+	/* and follow a rename of the cut's source folder (itself or a parent) so a
+	   pending move still commits to the right place */
+	if (clip_source_id != NULL) {
+		gsize oldlen = strlen(old_path);
+
+		if (strcmp(clip_source_id, old_path) == 0) {
+			g_free(clip_source_id);
+			clip_source_id = g_strdup(new_path);
+		} else if (strncmp(clip_source_id, old_path, oldlen) == 0
+				&& clip_source_id[oldlen] == '/') {
+			gchar *n = g_strconcat(new_path, clip_source_id + oldlen, NULL);
+
+			g_free(clip_source_id);
+			clip_source_id = n;
+		}
+	}
+
 	prefs_matcher_write_config();
 }
 
@@ -894,7 +936,13 @@ void prefs_filtering_delete_path(const gchar *path)
         delete_path(&pre_global_processing, path);
         delete_path(&post_global_processing, path);
         delete_path(&filtering_rules, path);
-        
+        /* also drop any clipboard rules whose action targets the deleted folder,
+           so a later paste cannot introduce a rule with a stale destination. A
+           deferred cut whose SOURCE folder is the deleted one needs no special
+           handling here: prefs_filtering_commit_cut() re-resolves the source by
+           identifier and safely finds nothing to remove. */
+        delete_path(&filtering_clip.items, path);
+
 	prefs_matcher_write_config();
 }
 
@@ -1578,6 +1626,246 @@ static void prefs_filtering_disable_cb(gpointer action, gpointer data)
 	prefs_filtering_set_enabled(FALSE);
 }
 
+static void prefs_filtering_clip_source_reset(void)
+{
+	clip_source_global = NULL;
+	g_free(clip_source_id);
+	clip_source_id = NULL;
+}
+
+/* find the identifier of the folder whose processing list is *plist (walking
+   the folder tree and comparing the list address); returns NULL when plist is
+   not a folder processing list. Caller frees. */
+static gboolean prefs_filtering_find_plist_func(GNode *node, gpointer data)
+{
+	gpointer *d = data;
+	GSList **target = (GSList **)d[0];
+	FolderItem *item = node->data;
+
+	if (item != NULL && item->prefs != NULL
+			&& &item->prefs->processing == target) {
+		d[1] = folder_item_get_identifier(item);
+		return TRUE;   /* stop the traversal */
+	}
+	return FALSE;
+}
+
+static gchar *prefs_filtering_source_folder_id(GSList **plist)
+{
+	GList *cur;
+	gpointer d[2];
+
+	d[0] = plist;
+	d[1] = NULL;
+	for (cur = folder_get_list(); cur != NULL && d[1] == NULL;
+			cur = g_list_next(cur)) {
+		Folder *folder = (Folder *)cur->data;
+
+		g_node_traverse(folder->node, G_PRE_ORDER, G_TRAVERSE_ALL, -1,
+				prefs_filtering_find_plist_func, d);
+	}
+	return (gchar *)d[1];
+}
+
+/* two rules are considered the same when their serialized form, name, account
+   and enabled flag all match (a complete identity, used to find the buffered
+   rules back in their source list at commit time) */
+static gboolean prefs_filtering_prop_equal(FilteringProp *a, FilteringProp *b)
+{
+	gchar *sa, *sb;
+	gboolean eq;
+
+	if (a->account_id != b->account_id || a->enabled != b->enabled)
+		return FALSE;
+	if ((a->name == NULL) != (b->name == NULL))
+		return FALSE;
+	if (a->name != NULL && strcmp(a->name, b->name) != 0)
+		return FALSE;
+
+	sa = filteringprop_to_string(a);
+	sb = filteringprop_to_string(b);
+	eq = (sa != NULL && sb != NULL && strcmp(sa, sb) == 0);
+	g_free(sa);
+	g_free(sb);
+	return eq;
+}
+
+/*!
+ *\brief	Commit a deferred cut: remove the buffered rules from their source
+ *		list.
+ *
+ *		Called from prefs_filtering_ok() after the target list has been
+ *		stored and before the config is written, so the source removal is
+ *		persisted in the same transaction (prefs_matcher_write_config()
+ *		serializes every global and per-folder list from memory). After a
+ *		successful move the buffer becomes a plain copy, so a further paste
+ *		no longer moves.
+ */
+static void prefs_filtering_commit_cut(void)
+{
+	GSList **src = NULL;
+	GSList *cur;
+
+	if (!pending_cut_commit || !clip_is_cut)
+		return;
+
+	/* resolve the source list now: globals by their (never-freed) address, a
+	   folder by re-resolving its identifier. If the folder no longer exists
+	   (deleted by any path since the cut), src stays NULL and the move simply
+	   degrades to a copy -- a freed list is never dereferenced. */
+	if (clip_source_global != NULL) {
+		src = clip_source_global;
+	} else if (clip_source_id != NULL) {
+		FolderItem *item = folder_find_item_from_identifier(clip_source_id);
+
+		if (item != NULL && item->prefs != NULL)
+			src = &item->prefs->processing;
+	}
+
+	if (src != NULL) {
+		for (cur = filtering_clip.items; cur != NULL; cur = cur->next) {
+			FilteringProp *want = (FilteringProp *)cur->data;
+			GSList *s;
+
+			for (s = *src; s != NULL; s = s->next) {
+				FilteringProp *have = (FilteringProp *)s->data;
+
+				if (prefs_filtering_prop_equal(want, have)) {
+					*src = g_slist_remove(*src, have);
+					filteringprop_free(have);
+					break;
+				}
+			}
+		}
+	}
+
+	clip_is_cut = FALSE;
+	pending_cut_commit = FALSE;
+}
+
+/*!
+ *\brief	Copy the selected rules into the session clipboard.
+ *
+ *		Each selected rule is rebuilt from its stored string (name,
+ *		account and enabled flag preserved) and deep-copied into a new
+ *		clipboard, replacing any previous content. The "(New)" row is
+ *		never copied. Nothing is copied (the previous clipboard is kept)
+ *		when no rule row is selected.
+ */
+static gboolean prefs_filtering_copy_to_clip(GtkTreeView *list_view)
+{
+	GSList *newclip = NULL;
+	gint *sel;
+	gint k, i;
+
+	sel = gtkut_list_view_get_selected_rows(list_view, &k);
+	if (sel == NULL)
+		return FALSE;
+
+	for (i = 0; i < k; i++) {
+		FilteringProp *prop;
+		gchar *rule_str;
+		gchar *name = NULL;
+		gboolean enabled = TRUE;
+		gint account_id = 0;
+
+		rule_str = prefs_filtering_list_view_get_rule(GTK_WIDGET(list_view),
+				sel[i]);
+		if (rule_str == NULL)
+			continue;
+		prefs_filtering_list_view_get_rule_info(GTK_WIDGET(list_view),
+				sel[i], &enabled, &name, &account_id);
+		prop = matcher_parser_get_filtering(rule_str);
+		if (prop != NULL) {
+			if (prop->name != NULL)
+				g_free(prop->name);
+			prop->name = g_strdup(name);
+			prop->account_id = account_id;
+			prop->enabled = enabled;
+			newclip = g_slist_append(newclip, prop);
+		}
+		g_free(name);
+		g_free(rule_str);
+	}
+
+	g_free(sel);
+
+	if (newclip == NULL)
+		return FALSE;
+
+	gtkut_list_clip_set(&filtering_clip, newclip);
+	prefs_filtering_clip_source_reset();
+	pending_cut_commit = FALSE;   /* a new copy/cut abandons any pending move */
+	return TRUE;
+}
+
+static void prefs_filtering_copy_cb(gpointer action, gpointer data)
+{
+	if (prefs_filtering_copy_to_clip(GTK_TREE_VIEW(filtering.cond_list_view)))
+		clip_is_cut = FALSE;   /* source already reset by copy_to_clip */
+}
+
+static void prefs_filtering_cut_cb(gpointer action, gpointer data)
+{
+	/* deferred, transactional cut: only buffer the rules and remember the
+	   source (a global by address, a folder by identifier); nothing is removed
+	   now -- the source rows are removed and re-serialized only when the target
+	   dialog is closed with OK (see prefs_filtering_commit_cut()), so a
+	   cancel/quit/crash never loses data */
+	if (prefs_filtering_copy_to_clip(GTK_TREE_VIEW(filtering.cond_list_view))) {
+		clip_is_cut = TRUE;
+		if (p_processing_list == &filtering_rules
+				|| p_processing_list == &pre_global_processing
+				|| p_processing_list == &post_global_processing)
+			clip_source_global = p_processing_list;
+		else
+			clip_source_id = prefs_filtering_source_folder_id(p_processing_list);
+	}
+}
+
+static void prefs_filtering_paste_cb(gpointer action, gpointer data)
+{
+	GtkTreeView *list_view = GTK_TREE_VIEW(filtering.cond_list_view);
+	GSList *cur;
+	gint pos, i;
+
+	if (filtering_clip.items == NULL)
+		return;
+
+	/* insert after the last selected rule, or append at the end */
+	pos = gtkut_list_view_get_paste_row(list_view);
+
+	i = 0;
+	for (cur = filtering_clip.items; cur != NULL; cur = cur->next) {
+		FilteringProp *src = (FilteringProp *)cur->data;
+		FilteringProp *copy = filteringprop_copy(src);
+
+		/* filteringprop_copy() does not carry account_id; keep it only when
+		   the target context is per-account AND that account still exists
+		   (it may have been deleted since the copy/cut), otherwise reset to
+		   "All" -- this also avoids a NULL deref in set_row on a stale id */
+		if (cur_per_account && src->account_id > 0
+				&& account_find_from_id(src->account_id) != NULL)
+			copy->account_id = src->account_id;
+		else
+			copy->account_id = 0;
+		prefs_filtering_list_view_set_row(-(pos + i) - 2, copy);
+		filteringprop_free(copy);
+		i++;
+	}
+
+	/* select the pasted rules */
+	gtkut_list_view_select_rows(list_view, pos + 1,
+				    g_slist_length(filtering_clip.items));
+
+	/* a paste of a cut arms the move: the source rules will be removed when
+	   this (target) dialog is closed with OK */
+	if (clip_is_cut)
+		pending_cut_commit = TRUE;
+
+	modified = TRUE;
+}
+
 static void prefs_filtering_delete_cb(gpointer action, gpointer data)
 {
 	GtkTreeView *list_view = GTK_TREE_VIEW(filtering.cond_list_view);
@@ -1760,10 +2048,32 @@ static gint prefs_filtering_deleted(GtkWidget *widget, GdkEventAny *event,
 static gboolean prefs_filtering_key_pressed(GtkWidget *widget, GdkEventKey *event,
 				     gpointer data)
 {
-	if (event && event->keyval == GDK_KEY_Escape) {
+	if (event == NULL)
+		return FALSE;
+
+	if (event->keyval == GDK_KEY_Escape) {
 		prefs_filtering_cancel(NULL, NULL);
-		return TRUE;			
+		return TRUE;
 	}
+
+	/* Ctrl+C/X/V act on the rules list (its own internal buffer) only when
+	   the list has the focus; text fields keep their normal system-clipboard
+	   copy/cut/paste, so the two clipboards never interfere */
+	switch (gtkut_list_view_get_clip_key(
+			GTK_TREE_VIEW(filtering.cond_list_view), event)) {
+	case GTKUT_LIST_CLIP_COPY:
+		prefs_filtering_copy_cb(NULL, NULL);
+		return TRUE;
+	case GTKUT_LIST_CLIP_CUT:
+		prefs_filtering_cut_cb(NULL, NULL);
+		return TRUE;
+	case GTKUT_LIST_CLIP_PASTE:
+		prefs_filtering_paste_cb(NULL, NULL);
+		return TRUE;
+	default:
+		break;
+	}
+
 	return FALSE;
 }
 
@@ -1849,6 +2159,7 @@ static void prefs_filtering_ok(gpointer action, gpointer data)
 		return;
 	modified = FALSE;
 	prefs_filtering_set_list();
+	prefs_filtering_commit_cut();
 	prefs_matcher_write_config();
 	prefs_filtering_close();
 }
@@ -1858,6 +2169,7 @@ static void prefs_filtering_cancel(gpointer action, gpointer data)
 	if (prefs_filtering_check_mod(TRUE))
 		return;
 	modified = FALSE;
+	pending_cut_commit = FALSE;   /* a cancelled paste never commits the cut */
 	prefs_matcher_read_config();
 	prefs_filtering_close();
 }
@@ -2003,6 +2315,9 @@ static GtkActionEntry prefs_filtering_popup_entries[] =
 	{"PrefsFilteringPopup/Delete",		NULL, N_("_Delete"), NULL, NULL, G_CALLBACK(prefs_filtering_delete_cb) },
 	{"PrefsFilteringPopup/DeleteAll",	NULL, N_("Delete _all"), NULL, NULL, G_CALLBACK(prefs_filtering_delete_all_cb) },
 	{"PrefsFilteringPopup/Duplicate",	NULL, N_("D_uplicate"), NULL, NULL, G_CALLBACK(prefs_filtering_duplicate_cb) },
+	{"PrefsFilteringPopup/Cut",		NULL, N_("Cu_t"), NULL, NULL, G_CALLBACK(prefs_filtering_cut_cb) },
+	{"PrefsFilteringPopup/Copy",		NULL, N_("_Copy"), NULL, NULL, G_CALLBACK(prefs_filtering_copy_cb) },
+	{"PrefsFilteringPopup/Paste",		NULL, N_("_Paste"), NULL, NULL, G_CALLBACK(prefs_filtering_paste_cb) },
 	{"PrefsFilteringPopup/Enable",		NULL, N_("E_nable"), NULL, NULL, G_CALLBACK(prefs_filtering_enable_cb) },
 	{"PrefsFilteringPopup/Disable",		NULL, N_("D_isable"), NULL, NULL, G_CALLBACK(prefs_filtering_disable_cb) },
 #ifdef GENERIC_UMPC
@@ -2094,6 +2409,11 @@ static gint prefs_filtering_list_btn_pressed(GtkWidget *widget, GdkEventButton *
 			MENUITEM_ADDUI("/Menus", "PrefsFilteringPopup", "PrefsFilteringPopup", GTK_UI_MANAGER_MENU)
 			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "Delete", "PrefsFilteringPopup/Delete", GTK_UI_MANAGER_MENUITEM)
 			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "DeleteAll", "PrefsFilteringPopup/DeleteAll", GTK_UI_MANAGER_MENUITEM)
+			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "SepClip", NULL, GTK_UI_MANAGER_SEPARATOR)
+			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "Cut", "PrefsFilteringPopup/Cut", GTK_UI_MANAGER_MENUITEM)
+			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "Copy", "PrefsFilteringPopup/Copy", GTK_UI_MANAGER_MENUITEM)
+			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "Paste", "PrefsFilteringPopup/Paste", GTK_UI_MANAGER_MENUITEM)
+			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "SepDuplicate", NULL, GTK_UI_MANAGER_SEPARATOR)
 			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "Duplicate", "PrefsFilteringPopup/Duplicate", GTK_UI_MANAGER_MENUITEM)
 			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "SepEnable", NULL, GTK_UI_MANAGER_SEPARATOR)
 			MENUITEM_ADDUI("/Menus/PrefsFilteringPopup", "Enable", "PrefsFilteringPopup/Enable", GTK_UI_MANAGER_MENUITEM)
@@ -2111,6 +2431,9 @@ static gint prefs_filtering_list_btn_pressed(GtkWidget *widget, GdkEventButton *
 		sel = gtkut_list_view_get_selected_rows(list_view, &k);
 		cm_menu_set_sensitive("PrefsFilteringPopup/Delete", (sel != NULL));
 		cm_menu_set_sensitive("PrefsFilteringPopup/Duplicate", (sel != NULL));
+		cm_menu_set_sensitive("PrefsFilteringPopup/Cut", (sel != NULL));
+		cm_menu_set_sensitive("PrefsFilteringPopup/Copy", (sel != NULL));
+		cm_menu_set_sensitive("PrefsFilteringPopup/Paste", (filtering_clip.items != NULL));
 		cm_menu_set_sensitive("PrefsFilteringPopup/Enable", (sel != NULL));
 		cm_menu_set_sensitive("PrefsFilteringPopup/Disable", (sel != NULL));
 		g_free(sel);

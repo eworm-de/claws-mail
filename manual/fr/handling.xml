@@ -169,6 +169,22 @@
 	toutes les règles sélectionnées. Tant que plusieurs règles sont
 	sélectionnées, les champs servant à modifier une règle sont désactivés.
     </para>
+    <para>
+	Les règles peuvent aussi être copiées ou déplacées vers une autre liste
+	de règles, par exemple des règles de filtrage vers les règles de
+	traitement d'un dossier&nbsp;: le menu ouvert par un clic droit sur la
+	liste propose <quote>Couper</quote>, <quote>Copier</quote> et
+	<quote>Coller</quote>, également accessibles avec
+	<option>Ctrl+x</option>, <option>Ctrl+c</option> et
+	<option>Ctrl+v</option> lorsque la liste a le focus. Les règles copiées
+	sont conservées jusqu'à la fermeture de Claws Mail, et peuvent donc être
+	collées dans une liste ouverte plus tard. Les règles collées sont
+	insérées après la dernière règle sélectionnée, ou à la fin de la liste
+	si aucune règle n'est sélectionnée. Les règles coupées ne sont retirées
+	de leur liste qu'une fois collées, et lorsque le dialogue où elles ont
+	été collées a été fermé avec <quote>OK</quote>&nbsp;; jusque-là, rien
+	n'est perdu.
+    </para>
   </section>
   <section id="handling_searching">
     <title>Recherche</title>
