@@ -2532,7 +2532,15 @@ static gint prohibit_duplicate_launch(int *argc, char ***argv)
 		gchar buf[BUFSIZ];
 		CM_FD_WRITE_ALL("get_display\n");
 		memset(buf, 0, sizeof(buf));
-		fd_gets(sock, buf, sizeof(buf) - 1);
+		/* The display name comes without a newline, then the other
+		 * instance closes the connection: fd_gets() fails at that point
+		 * with the name already in buf. Only an empty buf means that
+		 * no answer came. */
+		if (fd_gets(sock, buf, sizeof(buf) - 1) < 0 && buf[0] == '\0') {
+			g_print("Claws Mail is already running, but did not answer.\n");
+			fd_close(sock);
+			return -1;
+		}
 		buf[sizeof(buf) - 1] = '\0';
 
 		/* Try to connect to a display; if it is the same one as
