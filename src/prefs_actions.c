@@ -81,6 +81,10 @@ static struct Actions
 	GtkWidget *actions_list_view;
 } actions;
 
+/* the actions copied or cut in the list, pasted in the same list only;
+ * emptied when the dialog closes */
+static GtkutListClip actions_clip = { NULL, g_free };
+
 static int modified = FALSE;
 static int modified_list = FALSE;
 
@@ -100,6 +104,9 @@ static void prefs_actions_delete_cb	(gpointer gtk_action, gpointer data);
 static void prefs_actions_delete_all_cb	(gpointer gtk_action, gpointer data);
 static void prefs_actions_clear_cb	(gpointer gtk_action, gpointer data);
 static void prefs_actions_duplicate_cb	(gpointer gtk_action, gpointer data);
+static void prefs_actions_cut_cb	(gpointer gtk_action, gpointer data);
+static void prefs_actions_copy_cb	(gpointer gtk_action, gpointer data);
+static void prefs_actions_paste_cb	(gpointer gtk_action, gpointer data);
 static void prefs_actions_top_cb		(GtkWidget *w, gpointer data);
 static void prefs_actions_up_cb		(GtkWidget *w, gpointer data);
 static void prefs_actions_down_cb	(GtkWidget *w, gpointer data);
@@ -712,14 +719,13 @@ static void prefs_actions_substitute_cb(GtkWidget *w, gpointer data)
 	modified_list = TRUE;
 }
 
+static void prefs_actions_remove_rows(gint *sel, gint k);
+
 static void prefs_actions_delete_cb(gpointer gtk_action, gpointer data)
 {
 	GtkTreeView *list_view = GTK_TREE_VIEW(actions.actions_list_view);
-	GtkTreeModel *model = gtk_tree_view_get_model(list_view);
-	GList *iters = NULL, *cur;
-	gchar *action;
 	gint *sel;
-	gint k, i;
+	gint k;
 
 	sel = gtkut_list_view_get_selected_rows(list_view, &k);
 	if (sel == NULL)
@@ -733,6 +739,19 @@ static void prefs_actions_delete_cb(gpointer gtk_action, gpointer data)
 		g_free(sel);
 		return;
 	}
+
+	prefs_actions_remove_rows(sel, k);
+	g_free(sel);
+}
+
+/* remove rows (sorted ascending) from the list and the actions list */
+static void prefs_actions_remove_rows(gint *sel, gint k)
+{
+	GtkTreeView *list_view = GTK_TREE_VIEW(actions.actions_list_view);
+	GtkTreeModel *model = gtk_tree_view_get_model(list_view);
+	GList *iters = NULL, *cur;
+	gchar *action;
+	gint i;
 
 	/* list store iterators stay valid across removals */
 	for (i = 0; i < k; i++) {
@@ -755,7 +774,6 @@ static void prefs_actions_delete_cb(gpointer gtk_action, gpointer data)
 	}
 	g_list_free_full(iters, g_free);
 
-	g_free(sel);
 	modified_list = TRUE;
 }
 
@@ -819,6 +837,82 @@ static void prefs_actions_duplicate_cb(gpointer gtk_action, gpointer data)
 	modified_list = TRUE;
 }
 
+/* copy the selected actions into the clipboard; FALSE when none is selected
+ * (the clipboard is then left as it was) */
+static gboolean prefs_actions_copy_to_clip(gint **sel, gint *k)
+{
+	GtkTreeView *list_view = GTK_TREE_VIEW(actions.actions_list_view);
+	GtkTreeModel *model = gtk_tree_view_get_model(list_view);
+	GtkTreeIter iter;
+	GSList *items = NULL;
+	gchar *action;
+	gint i;
+
+	*sel = gtkut_list_view_get_selected_rows(list_view, k);
+	if (*sel == NULL)
+		return FALSE;
+
+	for (i = 0; i < *k; i++) {
+		if (!gtk_tree_model_iter_nth_child(model, &iter, NULL, (*sel)[i]))
+			continue;
+		gtk_tree_model_get(model, &iter,
+				   PREFS_ACTIONS_DATA, &action,
+				   -1);
+		if (action)
+			items = g_slist_append(items, g_strdup(action));
+	}
+	gtkut_list_clip_set(&actions_clip, items);
+
+	return TRUE;
+}
+
+static void prefs_actions_copy_cb(gpointer gtk_action, gpointer data)
+{
+	gint *sel;
+	gint k;
+
+	if (prefs_actions_copy_to_clip(&sel, &k))
+		g_free(sel);
+}
+
+static void prefs_actions_cut_cb(gpointer gtk_action, gpointer data)
+{
+	gint *sel;
+	gint k;
+
+	if (!prefs_actions_copy_to_clip(&sel, &k))
+		return;
+
+	prefs_actions_remove_rows(sel, k);
+	g_free(sel);
+}
+
+/* insert copies of the clipboard after the last selected action, or at the
+ * end, and select them */
+static void prefs_actions_paste_cb(gpointer gtk_action, gpointer data)
+{
+	GtkTreeView *list_view = GTK_TREE_VIEW(actions.actions_list_view);
+	GSList *cur;
+	gint pos, i;
+
+	if (actions_clip.items == NULL)
+		return;
+
+	pos = gtkut_list_view_get_paste_row(list_view);
+	i = 0;
+	for (cur = actions_clip.items; cur != NULL; cur = cur->next) {
+		prefs_actions_list_view_insert_action(GTK_WIDGET(list_view),
+						      -(pos + i) - 2,
+						      g_strdup((gchar *)cur->data),
+						      TRUE);
+		i++;
+	}
+	gtkut_list_view_select_rows(list_view, pos + 1,
+				    g_slist_length(actions_clip.items));
+	prefs_actions_set_list();
+	modified_list = TRUE;
+}
+
 static void prefs_actions_move(GtkutListMove move)
 {
 	if (gtkut_list_view_move_selected_rows(
@@ -856,7 +950,25 @@ static gint prefs_actions_deleted(GtkWidget *widget, GdkEventAny *event,
 static gboolean prefs_actions_key_pressed(GtkWidget *widget, GdkEventKey *event,
 					  gpointer data)
 {
-	if (event && event->keyval == GDK_KEY_Escape)
+	if (event == NULL)
+		return FALSE;
+
+	switch (gtkut_list_view_get_clip_key(
+			GTK_TREE_VIEW(actions.actions_list_view), event)) {
+	case GTKUT_LIST_CLIP_COPY:
+		prefs_actions_copy_cb(NULL, NULL);
+		return TRUE;
+	case GTKUT_LIST_CLIP_CUT:
+		prefs_actions_cut_cb(NULL, NULL);
+		return TRUE;
+	case GTKUT_LIST_CLIP_PASTE:
+		prefs_actions_paste_cb(NULL, NULL);
+		return TRUE;
+	default:
+		break;
+	}
+
+	if (event->keyval == GDK_KEY_Escape)
 		prefs_actions_cancel(widget, data);
 	else {
 		GtkWidget *focused = gtkut_get_focused_child(
@@ -917,6 +1029,7 @@ static void prefs_actions_cancel(GtkWidget *w, gpointer data)
 				(actions.actions_list_view)));
 	gtk_list_store_clear(store);
 	prefs_actions_read_config();
+	gtkut_list_clip_clear(&actions_clip);
 	gtk_widget_hide(actions.window);
 	gtk_window_set_modal(GTK_WINDOW(actions.window), FALSE);
 	inc_unlock();
@@ -965,6 +1078,7 @@ static void prefs_actions_ok(GtkWidget *widget, gpointer data)
 	/* Update toolbars */
 	prefs_toolbar_update_action_btns();
 	
+	gtkut_list_clip_clear(&actions_clip);
 	gtk_widget_hide(actions.window);
 	gtk_window_set_modal(GTK_WINDOW(actions.window), FALSE);
 	inc_unlock();
@@ -1095,6 +1209,9 @@ static GtkActionEntry prefs_actions_popup_entries[] =
 	{"PrefsActionsPopup/Delete",	NULL, N_("_Delete"), NULL, NULL, G_CALLBACK(prefs_actions_delete_cb) },
 	{"PrefsActionsPopup/DeleteAll",	NULL, N_("Delete _all"), NULL, NULL, G_CALLBACK(prefs_actions_delete_all_cb) },
 	{"PrefsActionsPopup/Duplicate",	NULL, N_("D_uplicate"), NULL, NULL, G_CALLBACK(prefs_actions_duplicate_cb) },
+	{"PrefsActionsPopup/Cut",	NULL, N_("Cu_t"), NULL, NULL, G_CALLBACK(prefs_actions_cut_cb) },
+	{"PrefsActionsPopup/Copy",	NULL, N_("_Copy"), NULL, NULL, G_CALLBACK(prefs_actions_copy_cb) },
+	{"PrefsActionsPopup/Paste",	NULL, N_("_Paste"), NULL, NULL, G_CALLBACK(prefs_actions_paste_cb) },
 };
 
 static void prefs_actions_row_selected(GtkTreeSelection *selection, GtkTreeView *list_view)
@@ -1159,6 +1276,11 @@ static gint prefs_actions_list_btn_pressed(GtkWidget *widget, GdkEventButton *ev
 				MENUITEM_ADDUI("/Menus", "PrefsActionsPopup", "PrefsActionsPopup", GTK_UI_MANAGER_MENU)
 				MENUITEM_ADDUI("/Menus/PrefsActionsPopup", "Delete", "PrefsActionsPopup/Delete", GTK_UI_MANAGER_MENUITEM)
 				MENUITEM_ADDUI("/Menus/PrefsActionsPopup", "DeleteAll", "PrefsActionsPopup/DeleteAll", GTK_UI_MANAGER_MENUITEM)
+				MENUITEM_ADDUI("/Menus/PrefsActionsPopup", "SepClip", NULL, GTK_UI_MANAGER_SEPARATOR)
+				MENUITEM_ADDUI("/Menus/PrefsActionsPopup", "Cut", "PrefsActionsPopup/Cut", GTK_UI_MANAGER_MENUITEM)
+				MENUITEM_ADDUI("/Menus/PrefsActionsPopup", "Copy", "PrefsActionsPopup/Copy", GTK_UI_MANAGER_MENUITEM)
+				MENUITEM_ADDUI("/Menus/PrefsActionsPopup", "Paste", "PrefsActionsPopup/Paste", GTK_UI_MANAGER_MENUITEM)
+				MENUITEM_ADDUI("/Menus/PrefsActionsPopup", "SepDuplicate", NULL, GTK_UI_MANAGER_SEPARATOR)
 				MENUITEM_ADDUI("/Menus/PrefsActionsPopup", "Duplicate", "PrefsActionsPopup/Duplicate", GTK_UI_MANAGER_MENUITEM)
 				prefs_actions_popup_menu = gtk_menu_item_get_submenu(GTK_MENU_ITEM(
 						gtk_ui_manager_get_widget(gtkut_ui_manager(), "/Menus/PrefsActionsPopup")) );
@@ -1168,6 +1290,9 @@ static gint prefs_actions_list_btn_pressed(GtkWidget *widget, GdkEventButton *ev
 			sel = gtkut_list_view_get_selected_rows(list_view, &k);
 			cm_menu_set_sensitive("PrefsActionsPopup/Delete", (sel != NULL));
 			cm_menu_set_sensitive("PrefsActionsPopup/Duplicate", (sel != NULL));
+			cm_menu_set_sensitive("PrefsActionsPopup/Cut", (sel != NULL));
+			cm_menu_set_sensitive("PrefsActionsPopup/Copy", (sel != NULL));
+			cm_menu_set_sensitive("PrefsActionsPopup/Paste", (actions_clip.items != NULL));
 			g_free(sel);
 
 			/* grey out seom popup menu items if there is no row

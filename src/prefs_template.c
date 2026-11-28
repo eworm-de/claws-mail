@@ -68,6 +68,10 @@ static struct Templates {
 	GtkWidget *clear_btn;
 } templates;
 
+/* the templates copied or cut in the list, pasted in the same list only;
+ * emptied when the dialog closes */
+static GtkutListClip templates_clip = { NULL, (GDestroyNotify)template_free };
+
 static int modified = FALSE;
 static int modified_list = FALSE;
 
@@ -116,6 +120,9 @@ static void prefs_template_delete_cb		(gpointer action, gpointer data);
 static void prefs_template_delete_all_cb	(gpointer action, gpointer data);
 static void prefs_template_clear_cb		(gpointer action, gpointer data);
 static void prefs_template_duplicate_cb		(gpointer action, gpointer data);
+static void prefs_template_cut_cb		(gpointer action, gpointer data);
+static void prefs_template_copy_cb		(gpointer action, gpointer data);
+static void prefs_template_paste_cb		(gpointer action, gpointer data);
 static void prefs_template_top_cb		(gpointer action, gpointer data);
 static void prefs_template_up_cb		(gpointer action, gpointer data);
 static void prefs_template_down_cb		(gpointer action, gpointer data);
@@ -517,7 +524,25 @@ static gint prefs_template_deleted_cb(GtkWidget *widget, GdkEventAny *event,
 static gboolean prefs_template_key_pressed_cb(GtkWidget *widget,
 					      GdkEventKey *event, gpointer data)
 {
-	if (event && event->keyval == GDK_KEY_Escape)
+	if (event == NULL)
+		return FALSE;
+
+	switch (gtkut_list_view_get_clip_key(GTK_TREE_VIEW(templates.list_view),
+					     event)) {
+	case GTKUT_LIST_CLIP_COPY:
+		prefs_template_copy_cb(NULL, NULL);
+		return TRUE;
+	case GTKUT_LIST_CLIP_CUT:
+		prefs_template_cut_cb(NULL, NULL);
+		return TRUE;
+	case GTKUT_LIST_CLIP_PASTE:
+		prefs_template_paste_cb(NULL, NULL);
+		return TRUE;
+	default:
+		break;
+	}
+
+	if (event->keyval == GDK_KEY_Escape)
 		prefs_template_cancel_cb(NULL, NULL);
 	else {
 		GtkWidget *focused = gtkut_get_focused_child(
@@ -592,6 +617,7 @@ static void prefs_template_ok_cb(gpointer action, gpointer data)
 	store = GTK_LIST_STORE(gtk_tree_view_get_model(GTK_TREE_VIEW
 				(templates.list_view)));
 	gtk_list_store_clear(store);
+	gtkut_list_clip_clear(&templates_clip);
 	gtk_widget_destroy(templates.window);
 	inc_unlock();
 }
@@ -619,6 +645,7 @@ static void prefs_template_cancel_cb(gpointer action, gpointer data)
 	store = GTK_LIST_STORE(gtk_tree_view_get_model(GTK_TREE_VIEW
 				(templates.list_view)));
 	gtk_list_store_clear(store);
+	gtkut_list_clip_clear(&templates_clip);
 	gtk_widget_destroy(templates.window);
 	inc_unlock();
 }
@@ -889,13 +916,13 @@ static void prefs_template_substitute_cb(gpointer action, gpointer data)
 	modified_list = TRUE;
 }
 
+static void prefs_template_remove_rows(gint *sel, gint k);
+
 static void prefs_template_delete_cb(gpointer action, gpointer data)
 {
 	GtkTreeView *list_view = GTK_TREE_VIEW(templates.list_view);
-	GtkTreeModel *model = gtk_tree_view_get_model(list_view);
-	GList *iters = NULL, *cur;
 	gint *sel;
-	gint k, i;
+	gint k;
 
 	sel = gtkut_list_view_get_selected_rows(list_view, &k);
 	if (sel == NULL)
@@ -910,6 +937,18 @@ static void prefs_template_delete_cb(gpointer action, gpointer data)
 		return;
 	}
 
+	prefs_template_remove_rows(sel, k);
+	g_free(sel);
+}
+
+/* remove rows (sorted ascending) from the list */
+static void prefs_template_remove_rows(gint *sel, gint k)
+{
+	GtkTreeView *list_view = GTK_TREE_VIEW(templates.list_view);
+	GtkTreeModel *model = gtk_tree_view_get_model(list_view);
+	GList *iters = NULL, *cur;
+	gint i;
+
 	/* list store iterators stay valid across removals */
 	for (i = 0; i < k; i++) {
 		GtkTreeIter *iter = g_new(GtkTreeIter, 1);
@@ -923,7 +962,6 @@ static void prefs_template_delete_cb(gpointer action, gpointer data)
 		gtk_list_store_remove(GTK_LIST_STORE(model), (GtkTreeIter *)cur->data);
 	g_list_free_full(iters, g_free);
 
-	g_free(sel);
 	prefs_template_reset_dialog();
 	modified_list = TRUE;	
 }
@@ -941,6 +979,24 @@ static void prefs_template_delete_all_cb(gpointer action, gpointer data)
 
 	prefs_template_reset_dialog();
 	modified_list = TRUE;
+}
+
+static Template *prefs_template_copy(const Template *tmpl)
+{
+	Template *copy;
+
+	copy = g_new(Template, 1);
+	copy->load_filename = NULL;
+	copy->name = g_strdup(tmpl->name);
+	copy->subject = g_strdup(tmpl->subject);
+	copy->from = g_strdup(tmpl->from);
+	copy->to = g_strdup(tmpl->to);
+	copy->cc = g_strdup(tmpl->cc);
+	copy->bcc = g_strdup(tmpl->bcc);
+	copy->replyto = g_strdup(tmpl->replyto);
+	copy->value = g_strdup(tmpl->value);
+
+	return copy;
 }
 
 static void prefs_template_duplicate_cb(gpointer action, gpointer data)
@@ -965,21 +1021,85 @@ static void prefs_template_duplicate_cb(gpointer action, gpointer data)
 		if (!tmpl)
 			continue;
 
-		copy = g_new(Template, 1);
-		copy->load_filename = NULL;
-		copy->name = g_strdup(tmpl->name);
-		copy->subject = g_strdup(tmpl->subject);
-		copy->from = g_strdup(tmpl->from);
-		copy->to = g_strdup(tmpl->to);
-		copy->cc = g_strdup(tmpl->cc);
-		copy->bcc = g_strdup(tmpl->bcc);
-		copy->replyto = g_strdup(tmpl->replyto);
-		copy->value = g_strdup(tmpl->value);
+		copy = prefs_template_copy(tmpl);
 		prefs_template_list_view_insert_template(GTK_WIDGET(list_view),
 							 -sel[i]-2, copy->name, copy);
 	}
 
 	g_free(sel);
+	modified_list = TRUE;
+}
+
+/* copy the selected templates into the clipboard; FALSE when none is
+ * selected (the clipboard is then left as it was) */
+static gboolean prefs_template_copy_to_clip(gint **sel, gint *k)
+{
+	GtkTreeView *list_view = GTK_TREE_VIEW(templates.list_view);
+	GtkTreeModel *model = gtk_tree_view_get_model(list_view);
+	GtkTreeIter iter;
+	GSList *items = NULL;
+	Template *tmpl;
+	gint i;
+
+	*sel = gtkut_list_view_get_selected_rows(list_view, k);
+	if (*sel == NULL)
+		return FALSE;
+
+	for (i = 0; i < *k; i++) {
+		if (!gtk_tree_model_iter_nth_child(model, &iter, NULL, (*sel)[i]))
+			continue;
+		gtk_tree_model_get(model, &iter, TEMPL_DATA, &tmpl, -1);
+		if (tmpl)
+			items = g_slist_append(items, prefs_template_copy(tmpl));
+	}
+	gtkut_list_clip_set(&templates_clip, items);
+
+	return TRUE;
+}
+
+static void prefs_template_copy_cb(gpointer action, gpointer data)
+{
+	gint *sel;
+	gint k;
+
+	if (prefs_template_copy_to_clip(&sel, &k))
+		g_free(sel);
+}
+
+static void prefs_template_cut_cb(gpointer action, gpointer data)
+{
+	gint *sel;
+	gint k;
+
+	if (!prefs_template_copy_to_clip(&sel, &k))
+		return;
+
+	prefs_template_remove_rows(sel, k);
+	g_free(sel);
+}
+
+/* insert copies of the clipboard after the last selected template, or at
+ * the end, and select them */
+static void prefs_template_paste_cb(gpointer action, gpointer data)
+{
+	GtkTreeView *list_view = GTK_TREE_VIEW(templates.list_view);
+	GSList *cur;
+	Template *copy;
+	gint pos, i;
+
+	if (templates_clip.items == NULL)
+		return;
+
+	pos = gtkut_list_view_get_paste_row(list_view);
+	i = 0;
+	for (cur = templates_clip.items; cur != NULL; cur = cur->next) {
+		copy = prefs_template_copy((Template *)cur->data);
+		prefs_template_list_view_insert_template(GTK_WIDGET(list_view),
+							 -(pos + i) - 2, copy->name, copy);
+		i++;
+	}
+	gtkut_list_view_select_rows(list_view, pos + 1,
+				    g_slist_length(templates_clip.items));
 	modified_list = TRUE;
 }
 
@@ -1089,6 +1209,9 @@ static GtkActionEntry prefs_template_popup_entries[] =
 	{"PrefsTemplatePopup/Delete",		NULL, N_("_Delete"), NULL, NULL, G_CALLBACK(prefs_template_delete_cb) },
 	{"PrefsTemplatePopup/DeleteAll",	NULL, N_("Delete _all"), NULL, NULL, G_CALLBACK(prefs_template_delete_all_cb) },
 	{"PrefsTemplatePopup/Duplicate",	NULL, N_("D_uplicate"), NULL, NULL, G_CALLBACK(prefs_template_duplicate_cb) },
+	{"PrefsTemplatePopup/Cut",		NULL, N_("Cu_t"), NULL, NULL, G_CALLBACK(prefs_template_cut_cb) },
+	{"PrefsTemplatePopup/Copy",		NULL, N_("_Copy"), NULL, NULL, G_CALLBACK(prefs_template_copy_cb) },
+	{"PrefsTemplatePopup/Paste",		NULL, N_("_Paste"), NULL, NULL, G_CALLBACK(prefs_template_paste_cb) },
 };
 
 static void prefs_template_row_selected(GtkTreeSelection *selection,
@@ -1153,6 +1276,11 @@ static gint prefs_template_list_btn_pressed(GtkWidget *widget, GdkEventButton *e
 				MENUITEM_ADDUI("/Menus", "PrefsTemplatePopup", "PrefsTemplatePopup", GTK_UI_MANAGER_MENU)
 				MENUITEM_ADDUI("/Menus/PrefsTemplatePopup", "Delete", "PrefsTemplatePopup/Delete", GTK_UI_MANAGER_MENUITEM)
 				MENUITEM_ADDUI("/Menus/PrefsTemplatePopup", "DeleteAll", "PrefsTemplatePopup/DeleteAll", GTK_UI_MANAGER_MENUITEM)
+				MENUITEM_ADDUI("/Menus/PrefsTemplatePopup", "SepClip", NULL, GTK_UI_MANAGER_SEPARATOR)
+				MENUITEM_ADDUI("/Menus/PrefsTemplatePopup", "Cut", "PrefsTemplatePopup/Cut", GTK_UI_MANAGER_MENUITEM)
+				MENUITEM_ADDUI("/Menus/PrefsTemplatePopup", "Copy", "PrefsTemplatePopup/Copy", GTK_UI_MANAGER_MENUITEM)
+				MENUITEM_ADDUI("/Menus/PrefsTemplatePopup", "Paste", "PrefsTemplatePopup/Paste", GTK_UI_MANAGER_MENUITEM)
+				MENUITEM_ADDUI("/Menus/PrefsTemplatePopup", "SepDuplicate", NULL, GTK_UI_MANAGER_SEPARATOR)
 				MENUITEM_ADDUI("/Menus/PrefsTemplatePopup", "Duplicate", "PrefsTemplatePopup/Duplicate", GTK_UI_MANAGER_MENUITEM)
 				prefs_template_popup_menu = gtk_menu_item_get_submenu(GTK_MENU_ITEM(
 					gtk_ui_manager_get_widget(gtkut_ui_manager(), "/Menus/PrefsTemplatePopup")) );
@@ -1162,6 +1290,9 @@ static gint prefs_template_list_btn_pressed(GtkWidget *widget, GdkEventButton *e
 		   sel = gtkut_list_view_get_selected_rows(list_view, &k);
 			cm_menu_set_sensitive("PrefsTemplatePopup/Delete", (sel != NULL));
 			cm_menu_set_sensitive("PrefsTemplatePopup/Duplicate", (sel != NULL));
+			cm_menu_set_sensitive("PrefsTemplatePopup/Cut", (sel != NULL));
+			cm_menu_set_sensitive("PrefsTemplatePopup/Copy", (sel != NULL));
+			cm_menu_set_sensitive("PrefsTemplatePopup/Paste", (templates_clip.items != NULL));
 		   g_free(sel);
 
 		   /* grey out seom popup menu items if there is no row

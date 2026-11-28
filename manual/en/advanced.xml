@@ -25,6 +25,16 @@
 	disabled.
     </para>
     <para>
+	Selected actions can also be copied or cut, then pasted elsewhere in
+	the same list: the right-click menu of the list offers
+	<quote>Cut</quote>, <quote>Copy</quote> and <quote>Paste</quote>, also
+	available with <option>Ctrl+x</option>, <option>Ctrl+c</option> and
+	<option>Ctrl+v</option> while the list has the focus. Pasted actions
+	are inserted after the last selected action, or at the end of the list
+	when no action is selected. The copied actions are kept until the
+	dialogue is closed.
+    </para>
+    <para>
         The <quote>Tools/Actions/</quote> menu will contain one submenu
 	item for each action that you have created. When you have selected
 	one or more messages in the Message List, or are viewing a message
@@ -130,6 +140,15 @@
 	<quote>Duplicate</quote> apply to all the selected templates. While
 	more than one template is selected, the fields used to edit a template
 	are disabled.
+    </para><para>
+	Selected templates can also be copied or cut, then pasted elsewhere in
+	the same list: the right-click menu of the list offers
+	<quote>Cut</quote>, <quote>Copy</quote> and <quote>Paste</quote>, also
+	available with <option>Ctrl+x</option>, <option>Ctrl+c</option> and
+	<option>Ctrl+v</option> while the list has the focus. Pasted templates
+	are inserted after the last selected template, or at the end of the
+	list when no template is selected. The copied templates are kept until
+	the dialogue is closed.
     </para><para>
 	When applying a template, you will be asked to <quote>Insert</quote>
 	or <quote>Replace</quote>, the difference between replacing and 

@@ -27,6 +27,17 @@
 	  champs servant à modifier une action sont désactivés.
     </para>
     <para>
+	  Les actions sélectionnées peuvent aussi être copiées ou coupées, puis
+	  collées ailleurs dans la même liste&nbsp;: le menu ouvert par un clic
+	  droit sur la liste propose <quote>Couper</quote>,
+	  <quote>Copier</quote> et <quote>Coller</quote>, également accessibles
+	  avec <option>Ctrl+x</option>, <option>Ctrl+c</option> et
+	  <option>Ctrl+v</option> lorsque la liste a le focus. Les actions
+	  collées sont insérées après la dernière action sélectionnée, ou à la
+	  fin de la liste si aucune action n'est sélectionnée. Les actions
+	  copiées sont conservées jusqu'à la fermeture du dialogue.
+    </para>
+    <para>
       D'autre part, il est possible d'ajouter des actions sur la barre d'outils.
 	  Pour cela, allez dans le menu <quote>Configuration/Préférences</quote>
 	  et sélectionnez <quote>Barres d'outils/Vue principale</quote>.
@@ -106,6 +117,17 @@
 	  <quote>Dupliquer</quote> s'appliquent à tous les modèles
 	  sélectionnés. Tant que plusieurs modèles sont sélectionnés, les
 	  champs servant à modifier un modèle sont désactivés.
+    </para>
+    <para>
+	  Les modèles sélectionnés peuvent aussi être copiés ou coupés, puis
+	  collés ailleurs dans la même liste&nbsp;: le menu ouvert par un clic
+	  droit sur la liste propose <quote>Couper</quote>,
+	  <quote>Copier</quote> et <quote>Coller</quote>, également accessibles
+	  avec <option>Ctrl+x</option>, <option>Ctrl+c</option> et
+	  <option>Ctrl+v</option> lorsque la liste a le focus. Les modèles
+	  collés sont insérés après le dernier modèle sélectionné, ou à la fin
+	  de la liste si aucun modèle n'est sélectionné. Les modèles copiés
+	  sont conservés jusqu'à la fermeture du dialogue.
     </para>
     <para>
 	  L'utilisation d'un modèle se fait soit par insertion, soit par
