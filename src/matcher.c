@@ -103,6 +103,10 @@ static const MatchParser matchparser_tab[] = {
 	{MATCHCRITERIA_NOT_CC, "~cc"},
 	{MATCHCRITERIA_TO_OR_CC, "to_or_cc"},
 	{MATCHCRITERIA_NOT_TO_AND_NOT_CC, "~to_or_cc"},
+	{MATCHCRITERIA_FROM_OR_SENDER, "from_or_sender"},
+	{MATCHCRITERIA_NOT_FROM_AND_NOT_SENDER, "~from_or_sender"},
+	{MATCHCRITERIA_ANY_ADDRESS, "any_address"},
+	{MATCHCRITERIA_NOT_ANY_ADDRESS, "~any_address"},
 	{MATCHCRITERIA_TAG, "tag"},
 	{MATCHCRITERIA_NOT_TAG, "~tag"},
 	{MATCHCRITERIA_TAGGED, "tagged"},
@@ -194,6 +198,7 @@ enum {
 	CONTEXT_FROM,
 	CONTEXT_TO,
 	CONTEXT_CC,
+	CONTEXT_SENDER,
 	CONTEXT_NEWSGROUPS,
 	CONTEXT_MESSAGEID,
 	CONTEXT_IN_REPLY_TO,
@@ -216,6 +221,7 @@ void matcher_init(void)
 	context_str[CONTEXT_FROM] = g_strdup_printf(_("%s header"), prefs_common_translated_header_name("From:"));
 	context_str[CONTEXT_TO] = g_strdup_printf(_("%s header"), prefs_common_translated_header_name("To:"));
 	context_str[CONTEXT_CC] = g_strdup_printf(_("%s header"), prefs_common_translated_header_name("Cc:"));
+	context_str[CONTEXT_SENDER] = g_strdup_printf(_("%s header"), prefs_common_translated_header_name("Sender:"));
 	context_str[CONTEXT_NEWSGROUPS] = g_strdup_printf(_("%s header"), prefs_common_translated_header_name("Newsgroups:"));
 	context_str[CONTEXT_MESSAGEID] = g_strdup_printf(_("%s header"), prefs_common_translated_header_name("Message-ID:"));
 	context_str[CONTEXT_IN_REPLY_TO] = g_strdup_printf(_("%s header"), prefs_common_translated_header_name("In-Reply-To:"));
@@ -776,7 +782,24 @@ static gboolean matcherprop_match_test(const MatcherProp *prop,
  *
  *\return	gboolean TRUE if a match
  */
-static gboolean matcherprop_match(MatcherProp *prop, 
+
+/*!
+ *\brief	Match against the Sender: header. Unlike From/To/Cc it is not
+ *		cached in MsgInfo, so it is read from the message on demand
+ *		(used by the FROM_OR_SENDER and ANY_ADDRESS criteria).
+ */
+static gboolean matcherprop_match_sender(MatcherProp *prop, MsgInfo *info)
+{
+	gchar *sender = NULL;
+	gboolean ret = FALSE;
+
+	if (procheader_get_header_from_msginfo(info, &sender, "Sender:") >= 0)
+		ret = matcherprop_string_match(prop, sender, context_str[CONTEXT_SENDER]);
+	g_free(sender);
+	return ret;
+}
+
+static gboolean matcherprop_match(MatcherProp *prop,
 				  MsgInfo *info)
 {
 	time_t t;
@@ -894,6 +917,22 @@ static gboolean matcherprop_match(MatcherProp *prop,
 		     || matcherprop_string_match(prop, info->cc, context_str[CONTEXT_CC]);
 	case MATCHCRITERIA_NOT_TO_AND_NOT_CC:
 		return !matcherprop_string_match(prop, info->to, context_str[CONTEXT_TO])
+		     && !matcherprop_string_match(prop, info->cc, context_str[CONTEXT_CC]);
+	case MATCHCRITERIA_FROM_OR_SENDER:
+		return matcherprop_string_match(prop, info->from, context_str[CONTEXT_FROM])
+		     || matcherprop_match_sender(prop, info);
+	case MATCHCRITERIA_NOT_FROM_AND_NOT_SENDER:
+		return !matcherprop_string_match(prop, info->from, context_str[CONTEXT_FROM])
+		     && !matcherprop_match_sender(prop, info);
+	case MATCHCRITERIA_ANY_ADDRESS:
+		return matcherprop_string_match(prop, info->from, context_str[CONTEXT_FROM])
+		     || matcherprop_match_sender(prop, info)
+		     || matcherprop_string_match(prop, info->to, context_str[CONTEXT_TO])
+		     || matcherprop_string_match(prop, info->cc, context_str[CONTEXT_CC]);
+	case MATCHCRITERIA_NOT_ANY_ADDRESS:
+		return !matcherprop_string_match(prop, info->from, context_str[CONTEXT_FROM])
+		     && !matcherprop_match_sender(prop, info)
+		     && !matcherprop_string_match(prop, info->to, context_str[CONTEXT_TO])
 		     && !matcherprop_string_match(prop, info->cc, context_str[CONTEXT_CC]);
 	case MATCHCRITERIA_TAG:
 		return matcherprop_tag_match(prop, info, context_str[CONTEXT_TAG]);
@@ -1931,6 +1970,10 @@ gboolean matcherlist_match(MatcherList *matchers, MsgInfo *info)
 		case MATCHCRITERIA_NOT_CC:
 		case MATCHCRITERIA_TO_OR_CC:
 		case MATCHCRITERIA_NOT_TO_AND_NOT_CC:
+		case MATCHCRITERIA_FROM_OR_SENDER:
+		case MATCHCRITERIA_NOT_FROM_AND_NOT_SENDER:
+		case MATCHCRITERIA_ANY_ADDRESS:
+		case MATCHCRITERIA_NOT_ANY_ADDRESS:
 		case MATCHCRITERIA_TAG:
 		case MATCHCRITERIA_NOT_TAG:
 		case MATCHCRITERIA_TAGGED:

@@ -98,7 +98,13 @@
 	retrieved, (see paragraph below). The condition format is an expression
 	defining what Claws Mail should look for when filtering mail, for
 	example: <quote>to matchcase claws-mail-users</quote> is for messages
-	sent to any address containing <quote>claws-mail-users</quote>. You can
+	sent to any address containing <quote>claws-mail-users</quote>. Besides
+	single headers, the header list of the <quote>Define...</quote>
+	dialogue offers <quote>To or Cc</quote>, <quote>From or Sender</quote>
+	(the From or the Sender header) and <quote>Any address</quote> (From,
+	Sender, To or Cc), the last two written
+	<literal>from_or_sender</literal> and <literal>any_address</literal> in
+	a condition. You can
 	easily define conditions by clicking the <quote>Define...</quote> button
 	at the right of the field. The last part of a filtering rule is the
 	action, which instructs Claws Mail what to do with mail matching

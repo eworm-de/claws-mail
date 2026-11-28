@@ -189,7 +189,10 @@ enum {
 	CRITERIA_HEADERS_CONT = 42,
 
 	CRITERIA_DATE_AFTER = 43,
-	CRITERIA_DATE_BEFORE = 44
+	CRITERIA_DATE_BEFORE = 44,
+
+	CRITERIA_FROM_OR_SENDER = 45,
+	CRITERIA_ANY_ADDRESS = 46
 };
 
 enum {
@@ -313,6 +316,10 @@ static int header_name_to_crit(const gchar *header)
 		return CRITERIA_CC;
 	if (!strcasecmp(header, "To or Cc"))
 		return CRITERIA_TO_OR_CC;
+	if (!strcasecmp(header, "From or Sender"))
+		return CRITERIA_FROM_OR_SENDER;
+	if (!strcasecmp(header, "Any address"))
+		return CRITERIA_ANY_ADDRESS;
 	if (!strcasecmp(header, "Message-ID"))
 		return CRITERIA_MESSAGEID;
 	if (!strcasecmp(header, "In-Reply-To"))
@@ -375,6 +382,8 @@ static void prefs_matcher_models_create(void)
 	COMBOBOX_ADD(store, "To", CRITERIA_TO);
 	COMBOBOX_ADD(store, "Cc", CRITERIA_CC);
 	COMBOBOX_ADD(store, "To or Cc", CRITERIA_TO_OR_CC);
+	COMBOBOX_ADD(store, "From or Sender", CRITERIA_FROM_OR_SENDER);
+	COMBOBOX_ADD(store, "Any address", CRITERIA_ANY_ADDRESS);
 	COMBOBOX_ADD(store, "Message-ID", CRITERIA_MESSAGEID);
 	COMBOBOX_ADD(store, "In-Reply-To", CRITERIA_INREPLYTO);
 	COMBOBOX_ADD(store, "Newsgroups", CRITERIA_NEWSGROUPS);
@@ -1158,6 +1167,12 @@ static gint prefs_matcher_get_criteria_from_matching(gint matching_id)
 	case MATCHCRITERIA_NOT_TO_AND_NOT_CC:
 	case MATCHCRITERIA_TO_OR_CC:
 		return CRITERIA_TO_OR_CC;
+	case MATCHCRITERIA_NOT_FROM_AND_NOT_SENDER:
+	case MATCHCRITERIA_FROM_OR_SENDER:
+		return CRITERIA_FROM_OR_SENDER;
+	case MATCHCRITERIA_NOT_ANY_ADDRESS:
+	case MATCHCRITERIA_ANY_ADDRESS:
+		return CRITERIA_ANY_ADDRESS;
 	case MATCHCRITERIA_NOT_TAG:
 	case MATCHCRITERIA_TAG:
 		return CRITERIA_TAG;
@@ -1265,6 +1280,10 @@ static gint prefs_matcher_get_matching_from_criteria(gint criteria_id)
 		return MATCHCRITERIA_CC;
 	case CRITERIA_TO_OR_CC:
 		return MATCHCRITERIA_TO_OR_CC;
+	case CRITERIA_FROM_OR_SENDER:
+		return MATCHCRITERIA_FROM_OR_SENDER;
+	case CRITERIA_ANY_ADDRESS:
+		return MATCHCRITERIA_ANY_ADDRESS;
 	case CRITERIA_TAG:
 		return MATCHCRITERIA_TAG;
 	case CRITERIA_TAGGED:
@@ -1369,6 +1388,10 @@ static gint prefs_matcher_not_criteria(gint matcher_criteria)
 		return MATCHCRITERIA_NOT_CC;
 	case MATCHCRITERIA_TO_OR_CC:
 		return MATCHCRITERIA_NOT_TO_AND_NOT_CC;
+	case MATCHCRITERIA_FROM_OR_SENDER:
+		return MATCHCRITERIA_NOT_FROM_AND_NOT_SENDER;
+	case MATCHCRITERIA_ANY_ADDRESS:
+		return MATCHCRITERIA_NOT_ANY_ADDRESS;
 	case MATCHCRITERIA_TAG:
 		return MATCHCRITERIA_NOT_TAG;
 	case MATCHCRITERIA_TAGGED:
@@ -1445,6 +1468,8 @@ static gint prefs_matcher_get_pred(const gint criteria)
 	case CRITERIA_TO:
 	case CRITERIA_CC:
 	case CRITERIA_TO_OR_CC:
+	case CRITERIA_FROM_OR_SENDER:
+	case CRITERIA_ANY_ADDRESS:
 	case CRITERIA_NEWSGROUPS:
 	case CRITERIA_MESSAGEID:
 	case CRITERIA_INREPLYTO:
@@ -1548,6 +1573,8 @@ static MatcherProp *prefs_matcher_dialog_to_matcher(void)
 	case CRITERIA_TO:
 	case CRITERIA_CC:
 	case CRITERIA_TO_OR_CC:
+	case CRITERIA_FROM_OR_SENDER:
+	case CRITERIA_ANY_ADDRESS:
 	case CRITERIA_TAG:
 	case CRITERIA_NEWSGROUPS:
 	case CRITERIA_MESSAGEID:
@@ -2376,6 +2403,8 @@ static void prefs_matcher_set_criteria(const gint criteria)
 	case CRITERIA_TO:
 	case CRITERIA_CC:
 	case CRITERIA_TO_OR_CC:
+	case CRITERIA_FROM_OR_SENDER:
+	case CRITERIA_ANY_ADDRESS:
 	case CRITERIA_NEWSGROUPS:
 	case CRITERIA_MESSAGEID:
 	case CRITERIA_INREPLYTO:
@@ -2509,6 +2538,8 @@ static gboolean prefs_matcher_selected(GtkTreeSelection *selector,
 	case MATCHCRITERIA_NOT_TO:
 	case MATCHCRITERIA_NOT_CC:
 	case MATCHCRITERIA_NOT_TO_AND_NOT_CC:
+	case MATCHCRITERIA_NOT_FROM_AND_NOT_SENDER:
+	case MATCHCRITERIA_NOT_ANY_ADDRESS:
 	case MATCHCRITERIA_NOT_TAG:
 	case MATCHCRITERIA_NOT_TAGGED:
 	case MATCHCRITERIA_NOT_NEWSGROUPS:
@@ -2535,6 +2566,8 @@ static gboolean prefs_matcher_selected(GtkTreeSelection *selector,
 	case MATCHCRITERIA_NOT_TO:
 	case MATCHCRITERIA_NOT_CC:
 	case MATCHCRITERIA_NOT_TO_AND_NOT_CC:
+	case MATCHCRITERIA_NOT_FROM_AND_NOT_SENDER:
+	case MATCHCRITERIA_NOT_ANY_ADDRESS:
 	case MATCHCRITERIA_NOT_TAG:
 	case MATCHCRITERIA_NOT_NEWSGROUPS:
 	case MATCHCRITERIA_NOT_MESSAGEID:
@@ -2550,6 +2583,8 @@ static gboolean prefs_matcher_selected(GtkTreeSelection *selector,
 	case MATCHCRITERIA_TO:
 	case MATCHCRITERIA_CC:
 	case MATCHCRITERIA_TO_OR_CC:
+	case MATCHCRITERIA_FROM_OR_SENDER:
+	case MATCHCRITERIA_ANY_ADDRESS:
 	case MATCHCRITERIA_TAG:
 	case MATCHCRITERIA_NEWSGROUPS:
 	case MATCHCRITERIA_MESSAGEID:
@@ -2668,6 +2703,8 @@ static gboolean prefs_matcher_selected(GtkTreeSelection *selector,
 	case CRITERIA_TO:
 	case CRITERIA_CC:
 	case CRITERIA_TO_OR_CC:
+	case CRITERIA_FROM_OR_SENDER:
+	case CRITERIA_ANY_ADDRESS:
 	case CRITERIA_NEWSGROUPS:
 	case CRITERIA_MESSAGEID:
 	case CRITERIA_INREPLYTO:

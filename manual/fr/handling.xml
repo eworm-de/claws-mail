@@ -74,7 +74,13 @@
 	de quelle règle fait quoi. La condition est une expression définissant
 	ce que Claws Mail doit vérifier lors du tri des messages, comme par
 	exemple 'to matchcase claws-mail-users', qui signifie "Message envoyé à
-	une adresse contenant claws-mail-users". Vous pouvez facilement définir
+	une adresse contenant claws-mail-users". Outre les en-têtes simples, la
+	liste des en-têtes de la boîte de dialogue <quote>Définir...</quote>
+	propose <quote>To or Cc</quote>, <quote>From or Sender</quote>
+	(l'en-tête From ou l'en-tête Sender) et <quote>Any address</quote>
+	(From, Sender, To ou Cc), les deux derniers s'écrivant
+	<literal>from_or_sender</literal> et <literal>any_address</literal> dans
+	une condition. Vous pouvez facilement définir
 	des conditions sans vous souvenir de la syntaxe, en cliquant sur le
 	bouton <quote>Définir...</quote> à droite du champ. La dernière partie
 	d'une règle est l'action, qui dit à Claws Mail ce qu'il doit faire
