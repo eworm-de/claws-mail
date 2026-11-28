@@ -1952,6 +1952,89 @@ void gtkut_list_view_drag_rows(GtkTreeView *list_view,
 			 G_CALLBACK(gtkut_list_view_drag_rows_drop), data);
 }
 
+/*!
+ *\brief	Empty a list clipboard, freeing its copies.
+ */
+void gtkut_list_clip_clear(GtkutListClip *clip)
+{
+	g_slist_free_full(clip->items, clip->free_func);
+	clip->items = NULL;
+}
+
+/*!
+ *\brief	Replace the content of a list clipboard by items (which it then
+ *		owns), freeing the previous copies.
+ */
+void gtkut_list_clip_set(GtkutListClip *clip, GSList *items)
+{
+	gtkut_list_clip_clear(clip);
+	clip->items = items;
+}
+
+/*!
+ *\brief	Return the row after which pasted rows go: the last selected
+ *		row, or the last row when none is selected (the first row
+ *		when the list holds only it).
+ */
+gint gtkut_list_view_get_paste_row(GtkTreeView *list_view)
+{
+	GtkTreeModel *model = gtk_tree_view_get_model(list_view);
+	gint *rows;
+	gint n_rows;
+	gint row;
+
+	rows = gtkut_list_view_get_selected_rows(list_view, &n_rows);
+	if (rows == NULL)
+		return gtk_tree_model_iter_n_children(model, NULL) - 1;
+
+	row = rows[n_rows - 1];
+	g_free(rows);
+	return row;
+}
+
+/*!
+ *\brief	Select n_rows rows from row first on, and only them.
+ */
+void gtkut_list_view_select_rows(GtkTreeView *list_view, gint first,
+				 gint n_rows)
+{
+	GtkTreeModel *model = gtk_tree_view_get_model(list_view);
+	GtkTreeSelection *selection = gtk_tree_view_get_selection(list_view);
+	GtkTreeIter iter;
+	gint i;
+
+	gtk_tree_selection_unselect_all(selection);
+	for (i = 0; i < n_rows; i++) {
+		if (gtk_tree_model_iter_nth_child(model, &iter, NULL, first + i))
+			gtk_tree_selection_select_iter(selection, &iter);
+	}
+}
+
+/*!
+ *\brief	Tell whether a key press is Ctrl+C, Ctrl+X or Ctrl+V for the
+ *		list's own clipboard: only when the list has the focus, so
+ *		that text fields keep the system clipboard.
+ */
+GtkutListClipKey gtkut_list_view_get_clip_key(GtkTreeView *list_view,
+					      GdkEventKey *event)
+{
+	if (!(event->state & GDK_CONTROL_MASK)
+			|| (event->state & GDK_MOD1_MASK)
+			|| !gtk_widget_has_focus(GTK_WIDGET(list_view)))
+		return GTKUT_LIST_CLIP_NONE;
+
+	switch (event->keyval) {
+	case GDK_KEY_c:
+		return GTKUT_LIST_CLIP_COPY;
+	case GDK_KEY_x:
+		return GTKUT_LIST_CLIP_CUT;
+	case GDK_KEY_v:
+		return GTKUT_LIST_CLIP_PASTE;
+	default:
+		return GTKUT_LIST_CLIP_NONE;
+	}
+}
+
 typedef struct _ClawsIOClosure ClawsIOClosure;
 
 struct _ClawsIOClosure

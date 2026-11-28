@@ -225,6 +225,28 @@ gboolean gtkut_list_view_move_selected_rows(GtkTreeView *list_view,
 void gtkut_list_view_drag_rows(GtkTreeView *list_view,
 			       GtkutListMovedFunc moved, gpointer data);
 
+/* a list's own clipboard of copied rows: the copies (items) and the function
+ * freeing one of them */
+typedef struct _GtkutListClip {
+	GSList *items;
+	GDestroyNotify free_func;
+} GtkutListClip;
+
+typedef enum {
+	GTKUT_LIST_CLIP_NONE,
+	GTKUT_LIST_CLIP_COPY,
+	GTKUT_LIST_CLIP_CUT,
+	GTKUT_LIST_CLIP_PASTE
+} GtkutListClipKey;
+
+void gtkut_list_clip_clear(GtkutListClip *clip);
+void gtkut_list_clip_set(GtkutListClip *clip, GSList *items);
+gint gtkut_list_view_get_paste_row(GtkTreeView *list_view);
+void gtkut_list_view_select_rows(GtkTreeView *list_view, gint first,
+				 gint n_rows);
+GtkutListClipKey gtkut_list_view_get_clip_key(GtkTreeView *list_view,
+					      GdkEventKey *event);
+
 GdkPixbuf *claws_load_pixbuf_fitting(GdkPixbuf *pixbuf, gboolean inline_img,
 				     gboolean fit_img_height,
 				     int box_width, int box_height);
