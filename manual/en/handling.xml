@@ -115,6 +115,14 @@
 	button is available to help you define the action to take.
     </para>
     <para>
+	A condition on a header can test whether that header is present at all,
+	instead of testing its value: choose <quote>exists</quote> or
+	<quote>doesn't exist</quote> in the <quote>Define...</quote> dialogue,
+	which writes <quote>header_exists X-Spam-Flag</quote> in the condition.
+	No search pattern is involved, so a header that is present but has an
+	empty value still counts as present.
+    </para>
+    <para>
 	Filtering rules can be assigned to a single, specific account. To do
 	this select an account from the <quote>Account</quote> combo below the 
 	<quote>Name</quote> entry. When you set a specific account the filtering

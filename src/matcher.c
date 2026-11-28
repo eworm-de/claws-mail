@@ -140,6 +140,8 @@ static const MatchParser matchparser_tab[] = {
 	/* content have to be read */
 	{MATCHCRITERIA_HEADER, "header"},
 	{MATCHCRITERIA_NOT_HEADER, "~header"},
+	{MATCHCRITERIA_HEADER_EXISTS, "header_exists"},
+	{MATCHCRITERIA_NOT_HEADER_EXISTS, "~header_exists"},
 	{MATCHCRITERIA_HEADERS_PART, "headers_part"},
 	{MATCHCRITERIA_NOT_HEADERS_PART, "~headers_part"},
 	{MATCHCRITERIA_HEADERS_CONT, "headers_cont"},
@@ -1373,6 +1375,22 @@ static gboolean matcherprop_match_one_header(MatcherProp *matcher,
 	Header *header = NULL;
 
 	switch (matcher->criteria) {
+	case MATCHCRITERIA_HEADER_EXISTS:
+	case MATCHCRITERIA_NOT_HEADER_EXISTS:
+		/* presence only: the value is irrelevant, and a header present
+		 * with an empty value still counts as present. The negative form
+		 * is evaluated with MATCH_ALL (see matcherlist_match_headers), so
+		 * here it reports "this line is not the one", and absence is
+		 * concluded only after every header line has been seen. */
+		header = procheader_parse_header(buf);
+		if (!header)
+			return FALSE;
+		result = procheader_headername_equal(header->name,
+						     matcher->header);
+		procheader_header_free(header);
+		if (matcher->criteria == MATCHCRITERIA_NOT_HEADER_EXISTS)
+			return !result;
+		return result;
 	case MATCHCRITERIA_HEADER:
 	case MATCHCRITERIA_NOT_HEADER:
 		header = procheader_parse_header(buf);
@@ -1491,6 +1509,8 @@ static gboolean matcherprop_criteria_headers(const MatcherProp *matcher)
 	switch (matcher->criteria) {
 	case MATCHCRITERIA_HEADER:
 	case MATCHCRITERIA_NOT_HEADER:
+	case MATCHCRITERIA_HEADER_EXISTS:
+	case MATCHCRITERIA_NOT_HEADER_EXISTS:
 	case MATCHCRITERIA_HEADERS_PART:
 	case MATCHCRITERIA_HEADERS_CONT:
 	case MATCHCRITERIA_NOT_HEADERS_PART:
@@ -1551,6 +1571,7 @@ static gboolean matcherlist_match_headers(MatcherList *matchers, FILE *fp)
 			/* determine the match range (all, any are our concern here) */
 			if (matcher->criteria == MATCHCRITERIA_NOT_HEADERS_PART ||
 			    matcher->criteria == MATCHCRITERIA_NOT_HEADERS_CONT ||
+			    matcher->criteria == MATCHCRITERIA_NOT_HEADER_EXISTS ||
 			    matcher->criteria == MATCHCRITERIA_NOT_MESSAGE) {
 				match = MATCH_ALL;
 
@@ -2191,6 +2212,14 @@ gchar *matcherprop_to_string(MatcherProp *matcher)
 					      criteria_str, quoted_header, quoted_expr);
 		g_free(quoted_header);
 		g_free(quoted_expr);
+		return matcher_str;
+	case MATCHCRITERIA_HEADER_EXISTS:
+	case MATCHCRITERIA_NOT_HEADER_EXISTS:
+		/* a header name, and no match type or expression at all */
+		quoted_header = matcher_quote_str(matcher->header);
+		matcher_str = g_strdup_printf("%s \"%s\"",
+					      criteria_str, quoted_header);
+		g_free(quoted_header);
 		return matcher_str;
 	}
 

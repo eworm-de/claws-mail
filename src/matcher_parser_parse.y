@@ -334,6 +334,7 @@ int matcher_parserwrap(void)
 %token MATCHER_MESSAGEID MATCHER_NOT_MESSAGEID
 %token MATCHER_REFERENCES  MATCHER_NOT_REFERENCES  MATCHER_SCORE_GREATER
 %token MATCHER_SCORE_LOWER  MATCHER_HEADER  MATCHER_NOT_HEADER
+%token MATCHER_HEADER_EXISTS  MATCHER_NOT_HEADER_EXISTS
 %token MATCHER_HEADERS_PART  MATCHER_NOT_HEADERS_PART  MATCHER_MESSAGE
 %token MATCHER_HEADERS_CONT  MATCHER_NOT_HEADERS_CONT
 %token MATCHER_NOT_MESSAGE  MATCHER_BODY_PART  MATCHER_NOT_BODY_PART
@@ -1199,6 +1200,22 @@ MATCHER_ALL
 	expr = $2;
 	prop = matcherprop_new(criteria, header, match_type, expr, 0);
 	g_free(header);
+}
+| MATCHER_HEADER_EXISTS MATCHER_STRING
+{
+	gint criteria = 0;
+
+	matcher_is_fast = FALSE;
+	criteria = MATCHCRITERIA_HEADER_EXISTS;
+	prop = matcherprop_new(criteria, $2, 0, NULL, 0);
+}
+| MATCHER_NOT_HEADER_EXISTS MATCHER_STRING
+{
+	gint criteria = 0;
+
+	matcher_is_fast = FALSE;
+	criteria = MATCHCRITERIA_NOT_HEADER_EXISTS;
+	prop = matcherprop_new(criteria, $2, 0, NULL, 0);
 }
 | MATCHER_HEADERS_PART match_type MATCHER_STRING
 {

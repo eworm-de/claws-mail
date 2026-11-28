@@ -91,6 +91,15 @@
 	l'action.
     </para>
     <para>
+	Une condition portant sur un en-tête peut tester la seule présence de
+	cet en-tête, au lieu de tester sa valeur&nbsp;: choisissez
+	<quote>existe</quote> ou <quote>n'existe pas</quote> dans la boîte de
+	dialogue <quote>Définir...</quote>, ce qui écrit
+	<quote>header_exists X-Spam-Flag</quote> dans la condition. Aucun motif
+	de recherche n'intervient&nbsp;: un en-tête présent mais dont la valeur est
+	vide est donc bien considéré comme présent.
+    </para>
+    <para>
 	Règles de filtrage spécifiques à un compte&nbsp;: il est possible de 
 	faire en sorte qu'une règle de filtrage soit associée spécifiquement à
 	un compte. Il faut pour cela sélectionner la règle, choisir un nom

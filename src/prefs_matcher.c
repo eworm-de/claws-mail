@@ -108,6 +108,7 @@ static struct Matcher {
 	GtkTreeModel *model_date;
 	GtkTreeModel *model_age_units;
 	GtkTreeModel *model_contain;
+	GtkTreeModel *model_contain_header;
 	GtkTreeModel *model_found;
 	GtkTreeModel *model_flags;
 	GtkTreeModel *model_headers;
@@ -239,7 +240,11 @@ enum {
  */
 enum {
 	PREDICATE_CONTAINS = 0,
-	PREDICATE_DOES_NOT_CONTAIN = 1
+	PREDICATE_DOES_NOT_CONTAIN = 1,
+	/* header criteria only (matcher.model_contain_header): test the presence
+	 * of the header instead of its value, so no pattern is involved */
+	PREDICATE_EXISTS = 2,
+	PREDICATE_DOES_NOT_EXIST = 3
 };
 
 /*!
@@ -279,6 +284,8 @@ static gint prefs_matcher_deleted	(GtkWidget *widget, GdkEventAny *event,
 static void prefs_matcher_criteria_select	(GtkWidget *widget,
 						 gpointer   user_data);
 static void prefs_matcher_second_criteria_sel	(GtkWidget *widget,
+						 gpointer   user_data);
+static void prefs_matcher_pred_sel		(GtkWidget *widget,
 						 gpointer   user_data);
 static void prefs_matcher_set_model		(GtkWidget *wiget,
 						 GtkTreeModel *model);
@@ -375,6 +382,16 @@ static void prefs_matcher_models_create(void)
 	COMBOBOX_ADD(store, _("contains"), 0);
 	COMBOBOX_ADD(store, _("doesn't contain"), 0);
 	matcher.model_contain = GTK_TREE_MODEL(store);
+
+	/* same predicates as model_contain, plus the two that test the presence
+	 * of the header rather than its value; used for header criteria only, so
+	 * "exists" is not offered where it would be meaningless (body, tags, ...) */
+	store = gtk_list_store_new(3, G_TYPE_STRING, G_TYPE_INT, G_TYPE_BOOLEAN);
+	COMBOBOX_ADD(store, _("contains"), 0);
+	COMBOBOX_ADD(store, _("doesn't contain"), 0);
+	COMBOBOX_ADD(store, _("exists"), 0);
+	COMBOBOX_ADD(store, _("doesn't exist"), 0);
+	matcher.model_contain_header = GTK_TREE_MODEL(store);
 	
 	store = gtk_list_store_new(3, G_TYPE_STRING, G_TYPE_INT, G_TYPE_BOOLEAN);
 	COMBOBOX_ADD(store, "Subject", CRITERIA_SUBJECT);
@@ -716,6 +733,9 @@ static void prefs_matcher_create(void)
 
 	match_combo = gtkut_sc_combobox_create(NULL, TRUE);
 	gtk_box_pack_start(GTK_BOX(match_hbox), match_combo, TRUE, TRUE, 0);
+	g_signal_connect(G_OBJECT(match_combo), "changed",
+			 G_CALLBACK(prefs_matcher_pred_sel),
+			 NULL);
 	
 	/* color labels combo */
 	color_optmenu = colorlabel_create_combobox_colormenu();
@@ -1193,6 +1213,9 @@ static gint prefs_matcher_get_criteria_from_matching(gint matching_id)
 		return CRITERIA_HEADERS_CONT;
 	case MATCHCRITERIA_NOT_HEADER:
 	case MATCHCRITERIA_HEADER:
+	case MATCHCRITERIA_NOT_HEADER_EXISTS:
+	case MATCHCRITERIA_HEADER_EXISTS:
+		/* same page of the dialog; the predicate tells them apart */
 		return CRITERIA_HEADER;
 	case MATCHCRITERIA_AGE_GREATER_HOURS:
 		return CRITERIA_AGE_GREATER_HOURS;
@@ -1507,7 +1530,30 @@ static gint prefs_matcher_get_pred(const gint criteria)
 }
 
 /*!
- *\brief	Converts the text in the selected row to a 
+ *\brief	Tell whether a header presence predicate ("exists" /
+ *		"doesn't exist") is selected
+ *
+ *		Checked on the criteria combo, not on the criteria value: a
+ *		known header name ("Subject", "From", ...) turns the "Header"
+ *		criteria into its own one (CRITERIA_SUBJECT, ...), while the
+ *		predicate combo still offers the presence predicates.
+ *
+ *\return	gboolean TRUE if a presence predicate is selected
+ */
+static gboolean prefs_matcher_header_presence_selected(void)
+{
+	gint pred;
+
+	if (gtk_combo_box_get_active(GTK_COMBO_BOX(matcher.criteria_combo))
+			!= MATCH_HEADER)
+		return FALSE;
+
+	pred = gtk_combo_box_get_active(GTK_COMBO_BOX(matcher.match_combo));
+	return (pred == PREDICATE_EXISTS || pred == PREDICATE_DOES_NOT_EXIST);
+}
+
+/*!
+ *\brief	Converts the text in the selected row to a
  *		matcher structure
  *
  *\return	MatcherProp * Newly allocated matcher structure.
@@ -1521,6 +1567,7 @@ static MatcherProp *prefs_matcher_dialog_to_matcher(void)
 	gint value_criteria = prefs_matcher_get_criteria();
 	gboolean use_regexp;
 	gboolean case_sensitive;
+	gboolean header_presence_pred;
 	const gchar *header;
 	const gchar *expr;
     	gboolean expr_to_free = FALSE;
@@ -1529,6 +1576,15 @@ static MatcherProp *prefs_matcher_dialog_to_matcher(void)
 
 	if (value_criteria == -1)
 		return NULL;
+
+	/* needed before the switch below: the presence predicates require no
+	 * search pattern, so the "pattern is not set" check must not fire;
+	 * a known header name has no presence criteria of its own, so the
+	 * named header is tested as a generic one */
+	header_presence_pred = prefs_matcher_header_presence_selected();
+	if (header_presence_pred)
+		value_criteria = CRITERIA_HEADER;
+	value_pred = prefs_matcher_get_pred(value_criteria);
 
 	use_regexp = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(matcher.regexp_checkbtn));
 	case_sensitive = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(matcher.case_checkbtn));
@@ -1663,11 +1719,15 @@ static MatcherProp *prefs_matcher_dialog_to_matcher(void)
 		    alertpanel_error(_("Header name is not set."));
 		    return NULL;
 		}
-		
+
+		/* the presence predicates take no pattern at all */
+		if (header_presence_pred)
+			break;
+
 		if(*expr == '\0') {
 			alertpanel_error(_("Search pattern is not set."));
 			return NULL;
-		} 
+		}
 		break;
 
 	case CRITERIA_FOUND_IN_ADDRESSBOOK:
@@ -1708,8 +1768,15 @@ static MatcherProp *prefs_matcher_dialog_to_matcher(void)
 
 	criteria = prefs_matcher_get_matching_from_criteria(value_criteria);
 
-	value_pred = prefs_matcher_get_pred(value_criteria);
-	if(value_pred)
+	if (header_presence_pred) {
+		/* presence of the header, whatever its value: no match type and
+		 * no expression are stored */
+		criteria = (value_pred == PREDICATE_EXISTS) ?
+				MATCHCRITERIA_HEADER_EXISTS :
+				MATCHCRITERIA_NOT_HEADER_EXISTS;
+		matchtype = 0;
+		expr = NULL;
+	} else if(value_pred)
 		criteria = prefs_matcher_not_criteria(criteria);
 
 	matcherprop = matcherprop_new(criteria, header, matchtype,
@@ -1948,6 +2015,37 @@ static void prefs_matcher_second_criteria_sel(GtkWidget *widget,
 	}
 }
 
+/*!
+ *\brief	Signal handler for the predicate combo
+ *
+ *		The header presence predicates ("exists" / "doesn't exist") test
+ *		whether the header is there at all, so no search pattern applies:
+ *		grey the pattern entry and the case/regexp toggles while one of
+ *		them is selected, and re-enable them otherwise.
+ */
+static void prefs_matcher_pred_sel(GtkWidget *widget, gpointer user_data)
+{
+	gboolean presence;
+
+	if (gtk_combo_box_get_active(GTK_COMBO_BOX(matcher.criteria_combo))
+			!= MATCH_HEADER)
+		return;
+
+	presence = prefs_matcher_header_presence_selected();
+
+	if (presence) {
+		gtk_entry_set_text(GTK_ENTRY(matcher.string_entry), "");
+		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(
+					matcher.regexp_checkbtn), FALSE);
+		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(
+					matcher.case_checkbtn), FALSE);
+	}
+
+	prefs_matcher_enable_widget(matcher.string_entry, !presence);
+	prefs_matcher_enable_widget(matcher.case_checkbtn, !presence);
+	prefs_matcher_enable_widget(matcher.regexp_checkbtn, !presence);
+}
+
 #define MATCH_COMBO_IS_ENABLED(x) (x != MATCH_ALL && x != MATCH_ABOOK && \
 		x != MATCH_PARTIAL && x != MATCH_THREAD && x != MATCH_LABEL) ? TRUE : FALSE
 #define MATCH_CASE_REGEXP(x) (x == MATCH_HEADER || x == MATCH_PHRASE) ? TRUE : FALSE 
@@ -2066,7 +2164,7 @@ static void prefs_matcher_criteria_select(GtkWidget *widget,
 		break;
 	case MATCH_HEADER:
 		gtk_combo_box_set_active(GTK_COMBO_BOX(matcher.headers_combo), 0);
-		prefs_matcher_set_model(matcher.match_combo, matcher.model_contain);
+		prefs_matcher_set_model(matcher.match_combo, matcher.model_contain_header);
 		gtk_label_set_text(GTK_LABEL(matcher.criteria_label2), _("Name:"));
 		gtk_label_set_text(GTK_LABEL(matcher.match_label), _("Header"));
 		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(matcher.regexp_checkbtn), FALSE);
@@ -2695,6 +2793,14 @@ static gboolean prefs_matcher_selected(GtkTreeSelection *selector,
 		gtk_entry_set_text(GTK_ENTRY(matcher.header_entry), prop->header);
 		gtk_entry_set_text(GTK_ENTRY(matcher.string_entry), prop->expr);
 		break;
+
+	case MATCHCRITERIA_NOT_HEADER_EXISTS:
+	case MATCHCRITERIA_HEADER_EXISTS:
+		/* header name only: prop->expr is NULL here, so the pattern entry
+		 * is cleared rather than set */
+		gtk_entry_set_text(GTK_ENTRY(matcher.header_entry), prop->header);
+		gtk_entry_set_text(GTK_ENTRY(matcher.string_entry), "");
+		break;
 	}
 
 	switch(criteria) {
@@ -2717,7 +2823,14 @@ static gboolean prefs_matcher_selected(GtkTreeSelection *selector,
 	case CRITERIA_TAG:
 	case CRITERIA_TAGGED:
 	case CRITERIA_TEST:
-		gtk_combo_box_set_active(GTK_COMBO_BOX(matcher.match_combo),
+		if (prop->criteria == MATCHCRITERIA_HEADER_EXISTS ||
+		    prop->criteria == MATCHCRITERIA_NOT_HEADER_EXISTS)
+			gtk_combo_box_set_active(GTK_COMBO_BOX(matcher.match_combo),
+					prop->criteria == MATCHCRITERIA_NOT_HEADER_EXISTS ?
+							PREDICATE_DOES_NOT_EXIST :
+							PREDICATE_EXISTS);
+		else
+			gtk_combo_box_set_active(GTK_COMBO_BOX(matcher.match_combo),
 					negative_cond ? PREDICATE_DOES_NOT_CONTAIN :
 							PREDICATE_CONTAINS);
 		break;
