@@ -8621,6 +8621,10 @@ msgstr "label"
 msgid "Case sensitive"
 msgstr "Sensible à la casse"
 
+#: src/prefs_matcher.c:782
+msgid "Match whole word"
+msgstr "Mot entier"
+
 #: src/matcher.c:527 src/matcher.c:532 src/matcher.c:551 src/matcher.c:556
 msgid "Case insensitive"
 msgstr "Non sensible à la casse"
