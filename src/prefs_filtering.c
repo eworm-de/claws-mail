@@ -97,8 +97,6 @@ struct _Filtering {
 	GtkWidget *search_prev_btn;
 	GtkWidget *search_next_btn;
 	GtkWidget *search_count_label;
-	/* tints search_entry when nothing matches; owned by its style context */
-	GtkCssProvider *search_entry_css;
 
 	GtkTreeViewColumn *account_name_column;
 };
@@ -393,7 +391,6 @@ static void prefs_filtering_create(void)
 	GtkWidget *search_prev_btn;
 	GtkWidget *search_next_btn;
 	GtkWidget *search_count_label;
-	GtkCssProvider *search_entry_css;
 
 	GtkWidget *cond_hbox;
 	GtkWidget *cond_scrolledwin;
@@ -619,13 +616,6 @@ static void prefs_filtering_create(void)
 
 	search_entry = gtk_search_entry_new();
 	gtk_widget_show (search_entry);
-	/* the no-match tint goes through CSS: gtk_widget_modify_base() has no
-	   visible effect on entries with current GTK3 themes */
-	search_entry_css = gtk_css_provider_new();
-	gtk_style_context_add_provider(gtk_widget_get_style_context(search_entry),
-			GTK_STYLE_PROVIDER(search_entry_css),
-			GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-	g_object_unref(search_entry_css);
 	gtk_box_pack_end (GTK_BOX (search_hbox), search_entry, FALSE, FALSE, 0);
 	CLAWS_SET_TIP(search_entry,
 			_("Type to jump to the next matching rule; press Enter or Ctrl+G "
@@ -760,7 +750,6 @@ static void prefs_filtering_create(void)
 	filtering.action_entry   = action_entry;
 	filtering.cond_list_view = cond_list_view;
 	filtering.search_entry   = search_entry;
-	filtering.search_entry_css = search_entry_css;
 	filtering.search_scope_combo = search_scope_combo;
 	filtering.search_prev_btn = search_prev_btn;
 	filtering.search_next_btn = search_next_btn;
@@ -1220,22 +1209,12 @@ static void prefs_filtering_search_prev_cb(GtkSearchEntry *entry, gpointer data)
    (error TRUE), or remove the tint (error FALSE). */
 static void prefs_filtering_search_set_error_tint(gboolean error)
 {
-	gchar *bg;
-	gchar *fg;
-	gchar *css;
-
-	if (!error) {
-		gtk_css_provider_load_from_data(filtering.search_entry_css, "", -1, NULL);
-		return;
-	}
-
-	bg = gdk_rgba_to_string(&prefs_common.color[COL_QS_ERROR_BG]);
-	fg = gdk_rgba_to_string(&prefs_common.color[COL_QS_ERROR]);
-	css = g_strdup_printf("entry { background: %s; color: %s; }", bg, fg);
-	gtk_css_provider_load_from_data(filtering.search_entry_css, css, -1, NULL);
-	g_free(css);
-	g_free(fg);
-	g_free(bg);
+	if (error)
+		gtkut_widget_set_colors(filtering.search_entry,
+				&prefs_common.color[COL_QS_ERROR_BG],
+				&prefs_common.color[COL_QS_ERROR]);
+	else
+		gtkut_widget_set_colors(filtering.search_entry, NULL, NULL);
 }
 
 /* Count the matching rules and locate the selected one among them, then show
