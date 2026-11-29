@@ -485,7 +485,7 @@ static gboolean matcher_is_word_char(gunichar c)
  *\brief	Find word as a whole word in str: an occurrence counts only
  *		if no word character touches it on either side
  */
-static gboolean matcher_find_word(const gchar *str, const gchar *word)
+gboolean matcher_find_word(const gchar *str, const gchar *word)
 {
 	const gchar *p = str;
 	gsize len = strlen(word);
@@ -521,7 +521,7 @@ static gboolean matcher_find_word(const gchar *str, const gchar *word)
  *		the end of the string. The expression gets two groups in
  *		front of its own, so its back-references are shifted.
  */
-static gchar *matcher_word_regexp(const gchar *expr)
+gchar *matcher_word_regexp(const gchar *expr)
 {
 	const gchar *extra = prefs_common.filtering_word_extra_chars;
 	GString *class = g_string_new(NULL);

@@ -200,4 +200,8 @@ void prefs_matcher_write_config		(void);
 
 gchar * matcher_quote_str(const gchar * src);
 
+gboolean matcher_find_word		(const gchar	*str,
+					 const gchar	*word);
+gchar *matcher_word_regexp		(const gchar	*expr);
+
 #endif

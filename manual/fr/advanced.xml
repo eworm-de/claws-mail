@@ -890,6 +890,29 @@
       </varlistentry>
       <varlistentry>
 	    <term>
+          <literal>filtering_search_active_color</literal>
+        </term>
+	    <term>
+          <literal>filtering_search_active_bgcolor</literal>
+        </term>
+	    <term>
+          <literal>filtering_search_error_color</literal>
+        </term>
+	    <term>
+          <literal>filtering_search_error_bgcolor</literal>
+        </term>
+	    <listitem>
+	      <para>
+            Couleurs de texte et de fond utilisées dans le champ de recherche
+            de la boîte de dialogue de filtrage/traitement, quand la recherche
+            a des correspondances ou que l'expression régulière est invalide.
+            Les couleurs par défaut sont, respectivement&nbsp;: '#000000' (noir),
+            '#f5f6be' (jaune clair), '#000000' (noir) et '#ff7070' (rouge clair).
+	      </para>
+	    </listitem>
+      </varlistentry>
+      <varlistentry>
+	    <term>
           <literal>filtering_word_extra_chars</literal>
         </term>
 	    <listitem>

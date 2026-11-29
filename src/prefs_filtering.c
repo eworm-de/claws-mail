@@ -71,7 +71,32 @@ enum {
 	PREFS_FILTERING_SEARCH_ANY,
 	PREFS_FILTERING_SEARCH_NAME,
 	PREFS_FILTERING_SEARCH_ACCOUNT,
-	PREFS_FILTERING_SEARCH_RULE
+	PREFS_FILTERING_SEARCH_RULE,
+	/* the entries of the search combo box after the scopes */
+	PREFS_FILTERING_SEARCH_SEPARATOR,
+	PREFS_FILTERING_SEARCH_REMEMBER,
+	PREFS_FILTERING_SEARCH_CASE,
+	PREFS_FILTERING_SEARCH_REGEXP,
+	PREFS_FILTERING_SEARCH_WORD
+};
+
+/* the search text with the search options, prepared once per search */
+typedef struct _PrefsFilteringSearch {
+	gchar *key;		/* lowercased unless case sensitive (plain text) */
+	gboolean regexp;
+	gboolean word;
+	gboolean case_sensitive;
+	regex_t preg;		/* compiled when regexp */
+	gboolean valid;		/* FALSE: the regular expression is invalid */
+} PrefsFilteringSearch;
+
+/* columns of the search combo box model */
+enum {
+	SEARCH_COMBO_TEXT,
+	SEARCH_COMBO_ACTION,
+	SEARCH_COMBO_HAS_CHECK,
+	SEARCH_COMBO_CHECKED,
+	N_SEARCH_COMBO_COLUMNS
 };
 
 struct _Filtering {
@@ -138,9 +163,8 @@ static gboolean prefs_filtering_list_key_pressed(GtkWidget *widget,
 						 GdkEventKey *event,
 						 gpointer data);
 static gboolean prefs_filtering_search_row_match(GtkTreeModel *model,
-						 GtkTreeIter *iter,
-						 gint scope,
-						 const gchar *key);
+						GtkTreeIter *iter, gint scope,
+						PrefsFilteringSearch *search);
 static void prefs_filtering_search_move		(gboolean forward,
 						 gboolean include_current);
 static void prefs_filtering_search_changed_cb	(GtkSearchEntry *entry,
@@ -149,9 +173,11 @@ static void prefs_filtering_search_next_cb	(GtkSearchEntry *entry,
 						 gpointer data);
 static void prefs_filtering_search_prev_cb	(GtkSearchEntry *entry,
 						 gpointer data);
+static GtkWidget *prefs_filtering_search_combo_create(void);
 static void prefs_filtering_search_scope_cb	(GtkComboBox *combo,
 						 gpointer data);
 static void prefs_filtering_search_update_feedback(void);
+static void prefs_filtering_search_reserve_label_width(GtkWidget *label);
 static void prefs_filtering_search_prev_btn_cb	(GtkButton *button,
 						 gpointer data);
 static void prefs_filtering_search_next_btn_cb	(GtkButton *button,
@@ -306,6 +332,10 @@ static void prefs_filtering_close(void)
 	GtkListStore *store;
 
 	end_address_completion();
+
+	/* the search is kept for the next opening only if asked */
+	if (!prefs_common.filtering_search_remember)
+		gtk_entry_set_text(GTK_ENTRY(filtering.search_entry), "");
 
 	store = GTK_LIST_STORE(gtk_tree_view_get_model(GTK_TREE_VIEW
 				(filtering.cond_list_view)));
@@ -611,6 +641,8 @@ static void prefs_filtering_create(void)
 			 G_CALLBACK(prefs_filtering_search_next_btn_cb), NULL);
 
 	search_count_label = gtk_label_new("");
+	gtk_label_set_xalign(GTK_LABEL(search_count_label), 1.0);
+	prefs_filtering_search_reserve_label_width(search_count_label);
 	gtk_widget_show (search_count_label);
 	gtk_box_pack_end (GTK_BOX (search_hbox), search_count_label, FALSE, FALSE, 0);
 
@@ -629,11 +661,10 @@ static void prefs_filtering_create(void)
 	g_signal_connect(G_OBJECT (search_entry), "previous-match",
 			 G_CALLBACK(prefs_filtering_search_prev_cb), NULL);
 
-	search_scope_combo = combobox_text_new(FALSE, _("Any"), _("Name"),
-			_("Account"), _("Rule"), NULL);
+	search_scope_combo = prefs_filtering_search_combo_create();
 	gtk_box_pack_end (GTK_BOX (search_hbox), search_scope_combo, FALSE, FALSE, 0);
 	CLAWS_SET_TIP(search_scope_combo,
-			_("Which column(s) to search in"));
+			_("Which column(s) to search in, and search options"));
 	g_signal_connect(G_OBJECT (search_scope_combo), "changed",
 			 G_CALLBACK(prefs_filtering_search_scope_cb), NULL);
 
@@ -1094,8 +1125,63 @@ static void prefs_filtering_reset_dialog(void)
 	gtk_entry_set_text(GTK_ENTRY(filtering.action_entry), "");
 }
 
+/* Prepare a search for key with the current search options. */
+static void prefs_filtering_search_init(PrefsFilteringSearch *search,
+					const gchar *key)
+{
+	gchar *pattern;
+
+	search->regexp = prefs_common.filtering_search_regexp;
+	search->word = prefs_common.filtering_search_word;
+	search->case_sensitive = prefs_common.filtering_search_case;
+	search->valid = TRUE;
+
+	if (search->regexp) {
+		search->key = g_strdup(key);
+		pattern = search->word ? matcher_word_regexp(key) : g_strdup(key);
+		search->valid = (regcomp(&search->preg, pattern,
+					 REG_NOSUB | REG_EXTENDED
+					 | (search->case_sensitive ? 0 : REG_ICASE)) == 0);
+		g_free(pattern);
+	} else if (search->case_sensitive) {
+		search->key = g_strdup(key);
+	} else {
+		search->key = g_utf8_strdown(key, -1);
+	}
+}
+
+static void prefs_filtering_search_clear(PrefsFilteringSearch *search)
+{
+	if (search->regexp && search->valid)
+		regfree(&search->preg);
+	g_free(search->key);
+	search->key = NULL;
+}
+
+static gboolean prefs_filtering_search_str_match(PrefsFilteringSearch *search,
+						 const gchar *str)
+{
+	gchar *down;
+	gboolean match;
+
+	if (str == NULL || !search->valid)
+		return FALSE;
+
+	if (search->regexp)
+		return regexec(&search->preg, str, 0, NULL, 0) == 0;
+
+	down = search->case_sensitive ? NULL : g_utf8_strdown(str, -1);
+	if (search->word)
+		match = matcher_find_word(down ? down : str, search->key);
+	else
+		match = (strstr(down ? down : str, search->key) != NULL);
+	g_free(down);
+
+	return match;
+}
+
 static gboolean prefs_filtering_search_row_match(GtkTreeModel *model, GtkTreeIter *iter,
-						gint scope, const gchar *key)
+						gint scope, PrefsFilteringSearch *search)
 {
 	gboolean match = FALSE;
 	gboolean has_prop = FALSE;
@@ -1113,13 +1199,13 @@ static gboolean prefs_filtering_search_row_match(GtkTreeModel *model, GtkTreeIte
 	/* the first row is the "(New)" placeholder (PROP == FALSE); never match it */
 	if (has_prop) {
 		if ((scope == PREFS_FILTERING_SEARCH_ANY || scope == PREFS_FILTERING_SEARCH_NAME)
-				&& name && strcasestr(name, key))
+				&& prefs_filtering_search_str_match(search, name))
 			match = TRUE;
 		else if ((scope == PREFS_FILTERING_SEARCH_ANY || scope == PREFS_FILTERING_SEARCH_ACCOUNT)
-				&& account && strcasestr(account, key))
+				&& prefs_filtering_search_str_match(search, account))
 			match = TRUE;
 		else if ((scope == PREFS_FILTERING_SEARCH_ANY || scope == PREFS_FILTERING_SEARCH_RULE)
-				&& rule && strcasestr(rule, key))
+				&& prefs_filtering_search_str_match(search, rule))
 			match = TRUE;
 	}
 
@@ -1142,6 +1228,7 @@ static void prefs_filtering_search_move(gboolean forward, gboolean include_curre
 	gint i;
 	gint row;
 	GtkTreeIter iter;
+	PrefsFilteringSearch search;
 
 	key = gtk_entry_get_text(GTK_ENTRY(filtering.search_entry));
 	if (key == NULL || *key == '\0') {
@@ -1152,6 +1239,8 @@ static void prefs_filtering_search_move(gboolean forward, gboolean include_curre
 	n_rows = gtk_tree_model_iter_n_children(model, NULL);
 	if (n_rows <= 0)
 		return;
+
+	prefs_filtering_search_init(&search, key);
 
 	scope = gtk_combo_box_get_active(GTK_COMBO_BOX(filtering.search_scope_combo));
 	if (scope < 0)
@@ -1174,9 +1263,10 @@ static void prefs_filtering_search_move(gboolean forward, gboolean include_curre
 		if (!gtk_tree_model_iter_nth_child(model, &iter, NULL, row))
 			continue;
 
-		if (prefs_filtering_search_row_match(model, &iter, scope, key)) {
+		if (prefs_filtering_search_row_match(model, &iter, scope, &search)) {
 			GtkTreePath *path;
 
+			prefs_filtering_search_clear(&search);
 			gtkut_list_view_select_row(filtering.cond_list_view, row);
 			path = gtk_tree_model_get_path(model, &iter);
 			gtk_tree_view_scroll_to_cell(list_view, path, NULL, FALSE, 0.0, 0.0);
@@ -1185,6 +1275,7 @@ static void prefs_filtering_search_move(gboolean forward, gboolean include_curre
 			return;
 		}
 	}
+	prefs_filtering_search_clear(&search);
 
 	/* nothing matched: the selection stays where it is, the feedback says so */
 	prefs_filtering_search_update_feedback();
@@ -1205,22 +1296,64 @@ static void prefs_filtering_search_prev_cb(GtkSearchEntry *entry, gpointer data)
 	prefs_filtering_search_move(FALSE, FALSE);
 }
 
-/* Tint the search entry with the colours configured for a failed quick search
-   (error TRUE), or remove the tint (error FALSE). */
-static void prefs_filtering_search_set_error_tint(gboolean error)
+/* Give the count label the width of the widest text it shows, so that the
+   search bar does not move when the text changes. */
+static void prefs_filtering_search_reserve_label_width(GtkWidget *label)
 {
-	if (error)
+	const gchar *texts[2];
+	PangoLayout *layout;
+	gint width;
+	gint max_width = 0;
+	gint i;
+
+	texts[0] = _("No match");
+	texts[1] = "9999/9999";
+	layout = gtk_widget_create_pango_layout(label, NULL);
+	for (i = 0; i < 2; i++) {
+		pango_layout_set_text(layout, texts[i], -1);
+		pango_layout_get_pixel_size(layout, &width, NULL);
+		max_width = MAX(max_width, width);
+	}
+	g_object_unref(layout);
+	gtk_widget_set_size_request(label, max_width, -1);
+}
+
+/* Tint the search entry when the search has matches (active TRUE), or
+   remove the tint (active FALSE), as the quick search does. */
+static void prefs_filtering_search_set_tint(gboolean active)
+{
+	if (active)
 		gtkut_widget_set_colors(filtering.search_entry,
-				&prefs_common.color[COL_QS_ERROR_BG],
-				&prefs_common.color[COL_QS_ERROR]);
+				&prefs_common.color[COL_FILTERING_SEARCH_ACTIVE_BG],
+				&prefs_common.color[COL_FILTERING_SEARCH_ACTIVE]);
 	else
 		gtkut_widget_set_colors(filtering.search_entry, NULL, NULL);
 }
 
+/* Tint the search entry for an invalid regular expression. */
+static void prefs_filtering_search_set_error_tint(void)
+{
+	gtkut_widget_set_colors(filtering.search_entry,
+			&prefs_common.color[COL_FILTERING_SEARCH_ERROR_BG],
+			&prefs_common.color[COL_FILTERING_SEARCH_ERROR]);
+}
+
+/* Show a warning icon, explained by its tooltip, in place of the search icon
+   of the entry for an invalid regular expression (error TRUE), or put the
+   search icon back (error FALSE). */
+static void prefs_filtering_search_set_error_icon(gboolean error)
+{
+	GtkEntry *entry = GTK_ENTRY(filtering.search_entry);
+
+	gtk_entry_set_icon_from_icon_name(entry, GTK_ENTRY_ICON_PRIMARY,
+			error ? "dialog-warning-symbolic" : "edit-find-symbolic");
+	gtk_entry_set_icon_tooltip_text(entry, GTK_ENTRY_ICON_PRIMARY,
+			error ? _("Invalid regular expression") : NULL);
+}
+
 /* Count the matching rules and locate the selected one among them, then show
-   that as "i/total" (or "No match"), tint the entry with the quicksearch error
-   colours when nothing matches, and enable the prev/next buttons when they can
-   move to another match.
+   that as "i/total" (or "No match"), tint the entry when something matches,
+   and enable the prev/next buttons when they can move to another match.
    Called after every search move, so the feedback always describes what the
    list is currently showing. */
 static void prefs_filtering_search_update_feedback(void)
@@ -1236,12 +1369,15 @@ static void prefs_filtering_search_update_feedback(void)
 	gint sel;
 	gint i;
 	GtkTreeIter iter;
+	PrefsFilteringSearch search;
+	gboolean valid;
 
 	key = gtk_entry_get_text(GTK_ENTRY(filtering.search_entry));
 
 	if (key == NULL || *key == '\0') {
 		gtk_label_set_text(GTK_LABEL(filtering.search_count_label), "");
-		prefs_filtering_search_set_error_tint(FALSE);
+		prefs_filtering_search_set_tint(FALSE);
+		prefs_filtering_search_set_error_icon(FALSE);
 		gtk_widget_set_sensitive(filtering.search_prev_btn, FALSE);
 		gtk_widget_set_sensitive(filtering.search_next_btn, FALSE);
 		return;
@@ -1254,24 +1390,31 @@ static void prefs_filtering_search_update_feedback(void)
 	sel = gtkut_list_view_get_single_selected_row(list_view);
 	n_rows = gtk_tree_model_iter_n_children(model, NULL);
 
+	prefs_filtering_search_init(&search, key);
 	for (i = 0; i < n_rows; i++) {
 		if (!gtk_tree_model_iter_nth_child(model, &iter, NULL, i))
 			continue;
-		if (!prefs_filtering_search_row_match(model, &iter, scope, key))
+		if (!prefs_filtering_search_row_match(model, &iter, scope, &search))
 			continue;
 		total++;
 		if (i == sel)
 			index = total;
 	}
+	valid = search.valid;
+	prefs_filtering_search_clear(&search);
 
-	if (total == 0) {
+	prefs_filtering_search_set_error_icon(!valid);
+	if (!valid) {
+		gtk_label_set_text(GTK_LABEL(filtering.search_count_label), "");
+		prefs_filtering_search_set_error_tint();
+	} else if (total == 0) {
 		gtk_label_set_text(GTK_LABEL(filtering.search_count_label), _("No match"));
-		prefs_filtering_search_set_error_tint(TRUE);
+		prefs_filtering_search_set_tint(FALSE);
 	} else {
 		text = g_strdup_printf("%d/%d", index, total);
 		gtk_label_set_text(GTK_LABEL(filtering.search_count_label), text);
 		g_free(text);
-		prefs_filtering_search_set_error_tint(FALSE);
+		prefs_filtering_search_set_tint(TRUE);
 	}
 
 	/* moving is pointless when the only match is already the selected row */
@@ -1291,9 +1434,157 @@ static void prefs_filtering_search_next_btn_cb(GtkButton *button, gpointer data)
 	prefs_filtering_search_move(TRUE, FALSE);
 }
 
+static void prefs_filtering_search_combo_add(GtkListStore *store,
+					     const gchar *text, gint action,
+					     gboolean has_check, gboolean checked)
+{
+	GtkTreeIter iter;
+
+	gtk_list_store_append(store, &iter);
+	gtk_list_store_set(store, &iter,
+			   SEARCH_COMBO_TEXT, text,
+			   SEARCH_COMBO_ACTION, action,
+			   SEARCH_COMBO_HAS_CHECK, has_check,
+			   SEARCH_COMBO_CHECKED, checked,
+			   -1);
+}
+
+static gboolean prefs_filtering_search_combo_separator(GtkTreeModel *model,
+						       GtkTreeIter *iter,
+						       gpointer data)
+{
+	gint action;
+
+	gtk_tree_model_get(model, iter, SEARCH_COMBO_ACTION, &action, -1);
+	return action == PREFS_FILTERING_SEARCH_SEPARATOR;
+}
+
+/* Scopes (the chosen one is shown while closed), then the options as
+   check entries, as in the quick search. */
+static GtkWidget *prefs_filtering_search_combo_create(void)
+{
+	GtkListStore *store;
+	GtkWidget *combo;
+	GtkCellRenderer *renderer;
+
+	store = gtk_list_store_new(N_SEARCH_COMBO_COLUMNS, G_TYPE_STRING,
+				   G_TYPE_INT, G_TYPE_BOOLEAN, G_TYPE_BOOLEAN);
+	prefs_filtering_search_combo_add(store, _("Any"),
+			PREFS_FILTERING_SEARCH_ANY, FALSE, FALSE);
+	prefs_filtering_search_combo_add(store, _("Name"),
+			PREFS_FILTERING_SEARCH_NAME, FALSE, FALSE);
+	prefs_filtering_search_combo_add(store, _("Account"),
+			PREFS_FILTERING_SEARCH_ACCOUNT, FALSE, FALSE);
+	prefs_filtering_search_combo_add(store, _("Rule"),
+			PREFS_FILTERING_SEARCH_RULE, FALSE, FALSE);
+	prefs_filtering_search_combo_add(store, NULL,
+			PREFS_FILTERING_SEARCH_SEPARATOR, FALSE, FALSE);
+	prefs_filtering_search_combo_add(store, _("Case sensitive"),
+			PREFS_FILTERING_SEARCH_CASE, TRUE,
+			prefs_common.filtering_search_case);
+	prefs_filtering_search_combo_add(store, _("Regular expression"),
+			PREFS_FILTERING_SEARCH_REGEXP, TRUE,
+			prefs_common.filtering_search_regexp);
+	prefs_filtering_search_combo_add(store, _("Whole word"),
+			PREFS_FILTERING_SEARCH_WORD, TRUE,
+			prefs_common.filtering_search_word);
+	prefs_filtering_search_combo_add(store, NULL,
+			PREFS_FILTERING_SEARCH_SEPARATOR, FALSE, FALSE);
+	prefs_filtering_search_combo_add(store, _("Remember search"),
+			PREFS_FILTERING_SEARCH_REMEMBER, TRUE,
+			prefs_common.filtering_search_remember);
+
+	combo = gtk_combo_box_new_with_model(GTK_TREE_MODEL(store));
+	g_object_unref(store);
+	gtk_combo_box_set_row_separator_func(GTK_COMBO_BOX(combo),
+			prefs_filtering_search_combo_separator, NULL, NULL);
+	/* as in the quick search: the focus stays in the search entry */
+	gtk_widget_set_focus_on_click(combo, FALSE);
+
+	renderer = gtk_cell_renderer_toggle_new();
+	gtk_cell_layout_pack_start(GTK_CELL_LAYOUT(combo), renderer, FALSE);
+	gtk_cell_layout_set_attributes(GTK_CELL_LAYOUT(combo), renderer,
+			"visible", SEARCH_COMBO_HAS_CHECK,
+			"active", SEARCH_COMBO_CHECKED,
+			NULL);
+	renderer = gtk_cell_renderer_text_new();
+	gtk_cell_layout_pack_start(GTK_CELL_LAYOUT(combo), renderer, TRUE);
+	gtk_cell_layout_set_attributes(GTK_CELL_LAYOUT(combo), renderer,
+			"text", SEARCH_COMBO_TEXT, NULL);
+
+	/* the scope and the options are kept across restarts */
+	if (prefs_common.filtering_search_scope < PREFS_FILTERING_SEARCH_ANY
+	    || prefs_common.filtering_search_scope > PREFS_FILTERING_SEARCH_RULE)
+		prefs_common.filtering_search_scope = PREFS_FILTERING_SEARCH_ANY;
+	gtk_combo_box_set_active(GTK_COMBO_BOX(combo),
+				 prefs_common.filtering_search_scope);
+	gtk_widget_show(combo);
+
+	return combo;
+}
+
+/* Toggle the option of a check entry: its preference and its mark. */
+static void prefs_filtering_search_option_toggle(GtkTreeModel *model,
+						 GtkTreeIter *iter, gint action)
+{
+	gboolean *pref = NULL;
+
+	switch (action) {
+	case PREFS_FILTERING_SEARCH_REMEMBER:
+		pref = &prefs_common.filtering_search_remember;
+		break;
+	case PREFS_FILTERING_SEARCH_CASE:
+		pref = &prefs_common.filtering_search_case;
+		break;
+	case PREFS_FILTERING_SEARCH_REGEXP:
+		pref = &prefs_common.filtering_search_regexp;
+		break;
+	case PREFS_FILTERING_SEARCH_WORD:
+		pref = &prefs_common.filtering_search_word;
+		break;
+	default:
+		return;
+	}
+
+	*pref = !*pref;
+	gtk_list_store_set(GTK_LIST_STORE(model), iter,
+			   SEARCH_COMBO_CHECKED, *pref, -1);
+}
+
 static void prefs_filtering_search_scope_cb(GtkComboBox *combo, gpointer data)
 {
-	prefs_filtering_search_move(TRUE, TRUE);
+	GtkTreeModel *model = gtk_combo_box_get_model(combo);
+	GtkTreeIter iter;
+	gboolean has_check;
+	gint action;
+
+	if (!gtk_combo_box_get_active_iter(combo, &iter))
+		return;
+	gtk_tree_model_get(model, &iter,
+			   SEARCH_COMBO_ACTION, &action,
+			   SEARCH_COMBO_HAS_CHECK, &has_check,
+			   -1);
+
+	if (!has_check) {
+		prefs_common.filtering_search_scope = action;
+		prefs_filtering_search_move(TRUE, TRUE);
+		gtk_widget_grab_focus(filtering.search_entry);
+		return;
+	}
+
+	prefs_filtering_search_option_toggle(model, &iter, action);
+	gtk_widget_grab_focus(filtering.search_entry);
+
+	/* show the scope again, quietly */
+	g_signal_handlers_block_by_func(G_OBJECT(combo),
+			G_CALLBACK(prefs_filtering_search_scope_cb), data);
+	gtk_combo_box_set_active(combo, prefs_common.filtering_search_scope);
+	g_signal_handlers_unblock_by_func(G_OBJECT(combo),
+			G_CALLBACK(prefs_filtering_search_scope_cb), data);
+
+	/* the match options change the matches */
+	if (action != PREFS_FILTERING_SEARCH_REMEMBER)
+		prefs_filtering_search_move(TRUE, TRUE);
 }
 
 static gboolean prefs_filtering_list_key_pressed(GtkWidget *widget, GdkEventKey *event,

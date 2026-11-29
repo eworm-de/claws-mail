@@ -812,6 +812,21 @@
 	</listitem>
       </varlistentry>
       <varlistentry>
+	<term><literal>filtering_search_active_color</literal></term>
+	<term><literal>filtering_search_active_bgcolor</literal></term>
+	<term><literal>filtering_search_error_color</literal></term>
+	<term><literal>filtering_search_error_bgcolor</literal></term>
+	<listitem>
+	  <para>
+    Foreground and background colors to use in the search field of the
+    filtering/processing dialogue when the search has matches and when the
+    regular expression is invalid.
+    Default values are '#000000' (black), '#f5f6be' (pale yellow), '#000000'
+    (black), and '#ff7070' (pale red), respectively.
+	  </para>
+	</listitem>
+      </varlistentry>
+      <varlistentry>
 	<term><literal>filtering_word_extra_chars</literal></term>
 	<listitem>
 	  <para>

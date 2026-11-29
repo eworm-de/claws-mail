@@ -141,6 +141,10 @@ typedef enum
 	COL_DIFF_DELETED,
 	COL_DIFF_HUNK,
 	COL_MARKED,
+	COL_FILTERING_SEARCH_ACTIVE,
+	COL_FILTERING_SEARCH_ACTIVE_BG,
+	COL_FILTERING_SEARCH_ERROR,
+	COL_FILTERING_SEARCH_ERROR_BG,
 	COL_LAST_COLOR_INDEX
 } ColorIndex;
 
@@ -458,6 +462,11 @@ struct _PrefsCommon
 	gboolean filtering_debug_cliplog;
 	guint filtering_debug_loglength;
 	gchar *filtering_word_extra_chars;
+	gboolean filtering_search_remember;
+	gint filtering_search_scope;
+	gboolean filtering_search_case;
+	gboolean filtering_search_regexp;
+	gboolean filtering_search_word;
 
 	gboolean confirm_on_exit;
 	gboolean session_passwords;
