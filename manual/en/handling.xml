@@ -123,7 +123,7 @@
 	empty value still counts as present.
     </para>
     <para>
-	The <quote>Match whole word</quote> option of the
+	The <quote>Whole word match</quote> option of the
 	<quote>Define...</quote> dialogue makes the pattern match only as a
 	whole word. A word is made of letters and digits, plus the characters
 	listed in the <literal>filtering_word_extra_chars</literal> hidden

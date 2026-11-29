@@ -816,7 +816,7 @@
 	<listitem>
 	  <para>
     The characters that count as part of a word, in addition to letters and
-    digits, for the <quote>Match whole word</quote> option of filtering and
+    digits, for the <quote>Whole word match</quote> option of filtering and
     processing conditions. Default value is '_'.
 	  </para>
 	</listitem>

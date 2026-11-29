@@ -779,7 +779,7 @@ static void prefs_matcher_create(void)
 
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, VSPACING_NARROW);
 	PACK_CHECK_BUTTON(vbox, case_checkbtn, _("Case sensitive"));
-	PACK_CHECK_BUTTON(vbox, word_checkbtn, _("Match whole word"));
+	PACK_CHECK_BUTTON(vbox, word_checkbtn, _("Whole word match"));
 	PACK_CHECK_BUTTON(vbox, regexp_checkbtn, _("Use regexp"));
 	gtk_box_pack_start(GTK_BOX(hbox), vbox, TRUE, TRUE, 0);
 
