@@ -17654,8 +17654,8 @@ msgid "All"
 msgstr "Tous"
 
 #: src/prefs_matcher.c:751
-msgid "Use regexp"
-msgstr "Utiliser des expressions régulières"
+msgid "Regular expression"
+msgstr "Expression régulière"
 
 #: src/prefs_matcher.c:842
 msgid "Message must match"

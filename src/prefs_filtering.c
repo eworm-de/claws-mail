@@ -1485,7 +1485,7 @@ static GtkWidget *prefs_filtering_search_combo_create(void)
 	prefs_filtering_search_combo_add(store, _("Regular expression"),
 			PREFS_FILTERING_SEARCH_REGEXP, TRUE,
 			prefs_common.filtering_search_regexp);
-	prefs_filtering_search_combo_add(store, _("Whole word"),
+	prefs_filtering_search_combo_add(store, _("Whole word match"),
 			PREFS_FILTERING_SEARCH_WORD, TRUE,
 			prefs_common.filtering_search_word);
 	prefs_filtering_search_combo_add(store, NULL,

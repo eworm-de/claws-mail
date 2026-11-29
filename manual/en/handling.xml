@@ -181,7 +181,7 @@
 	<quote>Regular expression</quote> (an extended regular expression, as in
 	the conditions; an invalid one tints the entry pale red by default and
 	replaces its search icon with a warning icon, whose tooltip says so),
-	and <quote>Whole word</quote> (the text must not be touched by a letter,
+	and <quote>Whole word match</quote> (the text must not be touched by a letter,
 	a digit or one of the characters of the
 	<quote>filtering_word_extra_chars</quote> hidden preference, as for the
 	<quote>Whole word match</quote> option of the conditions). With
