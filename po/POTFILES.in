@@ -106,6 +106,8 @@ src/plugins/clamd/clamav_plugin.c
 src/plugins/clamd/clamav_plugin_gtk.c
 src/plugins/clamd/libclamd/clamd-plugin.c
 src/plugins/demo/demo.c
+src/plugins/dillo/dillo_prefs.c
+src/plugins/dillo/dillo_viewer.c
 src/plugins/fancy/fancy_prefs.c
 src/plugins/fancy/fancy_viewer.c
 src/plugins/fetchinfo/fetchinfo_plugin.c
