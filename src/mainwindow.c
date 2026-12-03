@@ -2836,8 +2836,13 @@ void main_window_get_size(MainWindow *mainwin)
 
 	gtk_widget_get_allocation(GTK_WIDGET_PTR(mainwin->folderview), &allocation);
 	if (allocation.width > 1 && allocation.height > 1) {
-		prefs_common.folderview_width  = allocation.width;
-		prefs_common.folderview_height = allocation.height;
+		/* Switching from small to vertical layout will produce invalid */
+		/* folderview_width spanning whole main window, check if it's correct */
+		if (prefs_common.layout_mode == VERTICAL_LAYOUT &&
+		    allocation.width + prefs_common.summaryview_width < prefs_common.mainwin_width) {
+			prefs_common.folderview_width  = allocation.width;
+			prefs_common.folderview_height = allocation.height;
+		}
 	}
 	
 	gtk_widget_get_allocation(GTK_WIDGET_PTR(mainwin->messageview), &allocation);
@@ -3695,7 +3700,7 @@ static void main_window_set_widgets(MainWindow *mainwin, LayoutType layout_mode)
 		gtk_box_pack_start(GTK_BOX(vbox_body), hpaned, TRUE, TRUE, 0);
 		gtk_paned_add1(GTK_PANED(hpaned),
 			       GTK_WIDGET_PTR(mainwin->folderview));
-		gtk_widget_show(hpaned);
+		gtk_widget_show_all(hpaned);
 
 		if (messageview_is_visible(mainwin->messageview)) {
 			gtk_paned_add2(GTK_PANED(hpaned), vpaned);
@@ -3708,7 +3713,7 @@ static void main_window_set_widgets(MainWindow *mainwin, LayoutType layout_mode)
 		}
 		gtk_paned_add2(GTK_PANED(vpaned),
 			       GTK_WIDGET_PTR(mainwin->messageview));
-		gtk_widget_show(vpaned);
+		gtk_widget_show_all(vpaned);
 		if (layout_mode == SMALL_LAYOUT && first_set) {
 			mainwin_paned_show_first(GTK_PANED(hpaned));
 		}
@@ -3739,7 +3744,7 @@ static void main_window_set_widgets(MainWindow *mainwin, LayoutType layout_mode)
 		gtk_paned_add2(GTK_PANED(hpaned),
 			       GTK_WIDGET_PTR(mainwin->summaryview));
 
-		gtk_widget_show(hpaned);
+		gtk_widget_show_all(hpaned);
 
 		if (messageview_is_visible(mainwin->messageview)) {
 			gtk_paned_add2(GTK_PANED(vpaned),
@@ -3747,7 +3752,7 @@ static void main_window_set_widgets(MainWindow *mainwin, LayoutType layout_mode)
 		} else {
 			g_object_ref(GTK_WIDGET_PTR(mainwin->messageview));
 		}
-		gtk_widget_show(vpaned);
+		gtk_widget_show_all(vpaned);
 
 		gtk_paned_set_position(GTK_PANED(hpaned),
 				prefs_common_get_prefs()->folderview_width);
@@ -3768,7 +3773,7 @@ static void main_window_set_widgets(MainWindow *mainwin, LayoutType layout_mode)
 		gtk_paned_add1(GTK_PANED(hpaned),
 			       GTK_WIDGET_PTR(mainwin->folderview));
 
-		gtk_widget_show(hpaned);
+		gtk_widget_show_all(hpaned);
 
 		if (messageview_is_visible(mainwin->messageview)) {
 			gtk_paned_add2(GTK_PANED(hpaned),
@@ -3777,7 +3782,7 @@ static void main_window_set_widgets(MainWindow *mainwin, LayoutType layout_mode)
 			g_object_ref(GTK_WIDGET_PTR(mainwin->messageview));
 		}
 		gtk_paned_add2(GTK_PANED(vpaned), hpaned);
-		gtk_widget_show(vpaned);
+		gtk_widget_show_all(vpaned);
 
 		gtk_paned_set_position(GTK_PANED(hpaned),
 				prefs_common_get_prefs()->folderview_width);
