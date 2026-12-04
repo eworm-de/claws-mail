@@ -4476,7 +4476,7 @@ msgstr "Le déplacement a échoué !"
 #: src/folderview.c:2776
 #, c-format
 msgid "Processing configuration for folder %s"
-msgstr "Configuration du traitement du dossier %s"
+msgstr "Règles de traitement du dossier %s"
 
 #: src/folderview.c:3200 src/summaryview.c:4735 src/summaryview.c:4841
 msgid "The destination folder can only be used to store subfolders."
@@ -20342,7 +20342,7 @@ msgstr "Filtrage des messages…"
 
 #: src/summaryview.c:5945
 msgid "Processing configuration"
-msgstr "Configuration du traitement"
+msgstr "Règles de traitement du dossier"
 
 #: src/summaryview.c:6095
 msgid "Do you really want to reset the color label of all selected messages?"
