@@ -354,10 +354,14 @@ static gboolean tnef_parse (MimeParser *parser, MimeInfo *mimeinfo)
 	sub_info = NULL;
 
 	tmp_var = MAPIFindUserProp(&(tnef->MapiProperties), PROP_TAG(PT_STRING8,0x24));
-	if (tmp_var != MAPI_UNDEFINED) {
-		if (!cal_done && strcmp(tmp_var->data, "IPM.Appointment") == 0) {
+	if (tmp_var != MAPI_UNDEFINED && tmp_var->data != NULL && tmp_var->size > 0) {
+		/* not NUL-terminated */
+		gchar *value = g_strndup(tmp_var->data, tmp_var->size);
+
+		if (!cal_done && strcmp(value, "IPM.Appointment") == 0) {
 			sub_info = tnef_parse_vcal(tnef);
 		}
+		g_free(value);
 	}
 	
 	if (sub_info)
@@ -376,8 +380,8 @@ static gboolean tnef_parse (MimeParser *parser, MimeInfo *mimeinfo)
 		if (tmp_var == MAPI_UNDEFINED)
 			tmp_var = &(att->Title);
 
-		if (tmp_var->data)
-			filename = g_strdup(tmp_var->data);
+		if (tmp_var->data && tmp_var->size > 0)
+			filename = g_strndup(tmp_var->data, tmp_var->size);
 		
 		tmp_var = MAPIFindProperty(&(att->MAPI), PROP_TAG(PT_OBJECT, PR_ATTACH_DATA_OBJ));
 		if (tmp_var == MAPI_UNDEFINED)
