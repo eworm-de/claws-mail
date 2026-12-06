@@ -387,6 +387,16 @@ static gboolean tnef_parse (MimeParser *parser, MimeInfo *mimeinfo)
 			is_object = FALSE;
 		}
 		
+		/* an embedded object starts with a 16-byte GUID; the
+		   attachment may also carry no data at all */
+		if (tmp_var->data == NULL ||
+		    tmp_var->size < (is_object ? 16:0)) {
+			debug_print("TNEF attachment without (enough) data\n");
+			g_free(filename);
+			att = att->next;
+			continue;
+		}
+
 		sub_info = tnef_dump_file(filename, 
 			tmp_var->data + (is_object ? 16:0), 
 			tmp_var->size - (is_object ? 16:0));
@@ -394,11 +404,13 @@ static gboolean tnef_parse (MimeParser *parser, MimeInfo *mimeinfo)
 		if (sub_info)
 			g_node_append(mimeinfo->node, sub_info->node);
 	
-		memcpy(&signature, tmp_var->data+(is_object ? 16:0), sizeof(DWORD));
+		if (sub_info && tmp_var->size - (is_object ? 16:0) >= sizeof(DWORD)) {
+			memcpy(&signature, tmp_var->data+(is_object ? 16:0), sizeof(DWORD));
 
-		if (TNEFCheckForSignature(signature) == 0) {
-			debug_print("that's TNEF stuff, process it\n");
-			tnef_parse(parser, sub_info);
+			if (TNEFCheckForSignature(signature) == 0) {
+				debug_print("that's TNEF stuff, process it\n");
+				tnef_parse(parser, sub_info);
+			}
 		}
 
 		sub_info = NULL;

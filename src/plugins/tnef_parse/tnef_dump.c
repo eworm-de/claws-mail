@@ -168,7 +168,8 @@ static char * GetRruleDayname(unsigned char a) {
 static void PrintRrule(FILE *fptr, char *recur_data, int size, TNEFStruct *TNEF) {
     variableLength *filename;
 
-    if (size < 0x1F) {
+    /* the highest offset read below is 0x23 */
+    if (size < 0x24) {
         return;
     }
 
