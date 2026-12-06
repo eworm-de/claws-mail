@@ -994,13 +994,13 @@ void vcal_manager_save_event (VCalEvent *event, gboolean export_after)
 	path = vcal_manager_get_event_file(event->uid);
 					
 	if ((pfile = prefs_write_open(path)) == NULL) {
-		gchar *dir_path = vcal_manager_get_event_path();
-		if (!is_dir_exist(dir_path) && make_dir(vcal_manager_get_event_path()) != 0) {
-			g_free(dir_path);
+		/* not to be freed: vcal_manager_get_event_path() returns
+		   its cached string */
+		const gchar *dir_path = vcal_manager_get_event_path();
+		if (!is_dir_exist(dir_path) && make_dir(dir_path) != 0) {
 			g_free(path);
 			return;
 		}
-		g_free(dir_path);
 		if ((pfile = prefs_write_open(path)) == NULL) {
 			g_free(path);
 			return;
