@@ -2862,14 +2862,16 @@ static gint imap_scan_tree_recursive_dive(IMAPSession *session, FolderItem *item
 	g_return_val_if_fail(item->folder != NULL, -1);
 	g_return_val_if_fail(item->no_sub == FALSE, -1);
 
+    /* entering recursion func: increase depth counter; the caller
+     * decrements it after every call, including this early return */
+    session->scan_tree_recurs_depth++;
+
     /* recursion depth limiter */
-    if(session->scan_tree_recurs_depth >= prefs_common.imap_scan_tree_recurs_limit) {
+    if(session->scan_tree_recurs_depth > prefs_common.imap_scan_tree_recurs_limit) {
         g_warning("IMAP scan tree recursion limit reached (%d, folder '%s')",
                 prefs_common.imap_scan_tree_recurs_limit, item->folder->name);
         return -1;
     }
-    /* entering recursion func: increase depth counter */
-    session->scan_tree_recurs_depth++;
 
 	folder = item->folder;
 	imapfolder = IMAP_FOLDER(folder);
