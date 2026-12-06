@@ -2464,6 +2464,7 @@ static int imap_fetch(mailimap * imap,
 	size_t text_length;
 	int res;
 	clistiter * cur;
+	clistiter * fcur;
 	struct mailimap_section * section;
 
 	set = mailimap_set_new_single(msg_index);
@@ -2513,27 +2514,32 @@ static int imap_fetch(mailimap * imap,
 		return MAILIMAP_ERROR_FETCH;
 	}
 
-	msg_att = clist_begin(fetch_result)->data;
-
 	text = NULL;
 	text_length = 0;
 
-	if (msg_att->att_list)
-		cur = clist_begin(msg_att->att_list);
-	else
-		cur = NULL;
+	/* the result can also hold unsolicited FETCH responses (flag
+	   changes...): use the first one that carries the body section */
+	for(fcur = clist_begin(fetch_result) ; fcur != NULL && text == NULL ;
+	    fcur = clist_next(fcur)) {
+		msg_att = clist_content(fcur);
 
-	for(; cur != NULL ; cur = clist_next(cur)) {
-		msg_att_item = clist_content(cur);
+		if (msg_att->att_list)
+			cur = clist_begin(msg_att->att_list);
+		else
+			cur = NULL;
 
-		if (msg_att_item->att_type == MAILIMAP_MSG_ATT_ITEM_STATIC) {
-			if (msg_att_item->att_data.att_static->att_type ==
-			    MAILIMAP_MSG_ATT_BODY_SECTION) {
-				text = msg_att_item->att_data.att_static->att_data.att_body_section->sec_body_part;
-				/* detach */
-				msg_att_item->att_data.att_static->att_data.att_body_section->sec_body_part = NULL;
-				text_length =
-					msg_att_item->att_data.att_static->att_data.att_body_section->sec_length;
+		for(; cur != NULL && text == NULL ; cur = clist_next(cur)) {
+			msg_att_item = clist_content(cur);
+
+			if (msg_att_item->att_type == MAILIMAP_MSG_ATT_ITEM_STATIC) {
+				if (msg_att_item->att_data.att_static->att_type ==
+				    MAILIMAP_MSG_ATT_BODY_SECTION) {
+					text = msg_att_item->att_data.att_static->att_data.att_body_section->sec_body_part;
+					/* detach */
+					msg_att_item->att_data.att_static->att_data.att_body_section->sec_body_part = NULL;
+					text_length =
+						msg_att_item->att_data.att_static->att_data.att_body_section->sec_length;
+				}
 			}
 		}
 	}
@@ -2572,6 +2578,7 @@ static int imap_fetch_header(mailimap * imap,
   size_t text_length;
   int res;
   clistiter * cur;
+  clistiter * fcur;
   struct mailimap_section * section;
   
   set = mailimap_set_new_single(msg_index);
@@ -2619,26 +2626,30 @@ static int imap_fetch_header(mailimap * imap,
     return MAILIMAP_ERROR_FETCH;
   }
 
-  msg_att = clist_begin(fetch_result)->data;
-
   text = NULL;
   text_length = 0;
 
-  if (msg_att->att_list)
-     cur = clist_begin(msg_att->att_list);
-  else
-     cur = NULL;
+  /* skip unsolicited FETCH responses, see imap_fetch() */
+  for(fcur = clist_begin(fetch_result) ; fcur != NULL && text == NULL ;
+      fcur = clist_next(fcur)) {
+    msg_att = clist_content(fcur);
 
-  for(; cur != NULL ; cur = clist_next(cur)) {
-    msg_att_item = clist_content(cur);
+    if (msg_att->att_list)
+       cur = clist_begin(msg_att->att_list);
+    else
+       cur = NULL;
 
-    if (msg_att_item->att_type == MAILIMAP_MSG_ATT_ITEM_STATIC) {
-      if (msg_att_item->att_data.att_static->att_type ==
-	  MAILIMAP_MSG_ATT_BODY_SECTION) {
-	text = msg_att_item->att_data.att_static->att_data.att_body_section->sec_body_part;
-	msg_att_item->att_data.att_static->att_data.att_body_section->sec_body_part = NULL;
-	text_length =
-	  msg_att_item->att_data.att_static->att_data.att_body_section->sec_length;
+    for(; cur != NULL && text == NULL ; cur = clist_next(cur)) {
+      msg_att_item = clist_content(cur);
+
+      if (msg_att_item->att_type == MAILIMAP_MSG_ATT_ITEM_STATIC) {
+        if (msg_att_item->att_data.att_static->att_type ==
+	    MAILIMAP_MSG_ATT_BODY_SECTION) {
+	  text = msg_att_item->att_data.att_static->att_data.att_body_section->sec_body_part;
+	  msg_att_item->att_data.att_static->att_data.att_body_section->sec_body_part = NULL;
+	  text_length =
+	    msg_att_item->att_data.att_static->att_data.att_body_section->sec_length;
+        }
       }
     }
   }
