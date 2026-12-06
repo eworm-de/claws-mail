@@ -521,7 +521,11 @@ static gchar *addrharvest_extract_address( gchar *buffer ) {
 			len = ( ep - bp );
 			if( len > 0 ) {
 				addr = g_strndup( bp, len + 1 );
-				memmove( bp, ep, len );
+				/* cut the address out, keeping one separator:
+				   move the rest of the string, terminator
+				   included, not len bytes, which read past the
+				   end for an address longer than the rest */
+				memmove( bp, ep, strlen( ep ) + 1 );
 				*bp = ' ';
 			}
 		}	
