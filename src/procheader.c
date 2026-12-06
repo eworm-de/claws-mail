@@ -886,7 +886,9 @@ gchar *procheader_get_fromname(const gchar *str)
 {
 	gchar *tmp, *name;
 
-	Xstrdup_a(tmp, str, return NULL);
+	/* not alloca: a header can be arbitrarily long, and callers don't
+	 * expect a NULL return */
+	tmp = g_strdup(str);
 
 	if (*tmp == '\"') {
 		extract_quote(tmp, '\"');
@@ -908,6 +910,7 @@ gchar *procheader_get_fromname(const gchar *str)
 		name = g_strdup(str);
 	else
 		name = g_strdup(tmp);
+	g_free(tmp);
 
 	return name;
 }
