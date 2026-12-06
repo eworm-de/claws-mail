@@ -106,10 +106,10 @@ namespace litehtml
 		{
 			if(units() == css_units_percentage)
 			{
-				return (int) ((double) width * (double) m_value / 100.0);
+				return clamp_to_int((double) width * (double) m_value / 100.0);
 			} else
 			{
-				return (int) val();
+				return clamp_to_int(val());
 			}
 		}
 		return 0;

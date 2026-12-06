@@ -56,8 +56,8 @@ namespace litehtml
 	
 	inline int round_f(float val)
 	{
-		int int_val = (int) val;
-		if(val - int_val >= 0.5)
+		int int_val = clamp_to_int(val);
+		if(int_val < INT_MAX && val - int_val >= 0.5)
 		{
 			int_val++;
 		}
@@ -66,8 +66,8 @@ namespace litehtml
 
 	inline int round_d(double val)
 	{
-		int int_val = (int) val;
-		if(val - int_val >= 0.5)
+		int int_val = clamp_to_int(val);
+		if(int_val < INT_MAX && val - int_val >= 0.5)
 		{
 			int_val++;
 		}

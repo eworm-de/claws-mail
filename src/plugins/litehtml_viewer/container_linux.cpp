@@ -215,7 +215,7 @@ int container_linux::pt_to_px( int pt ) const
 	GdkScreen* screen = gdk_screen_get_default();
 	double dpi = gdk_screen_get_resolution(screen);
 
-	return (int) ((double) pt * dpi / 72.0);
+	return litehtml::clamp_to_int((double) pt * dpi / 72.0);
 }
 
 /*

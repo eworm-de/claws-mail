@@ -71,14 +71,14 @@ litehtml::media_query::ptr litehtml::media_query::create_from_string(const strin
 								length.fromString(expr_tokens[1]);
 								if(length.units() == css_units_dpcm || length.units() == css_units_dpi)
 								{
-									expr.val = (int) (length.val() * 2.54);
+									expr.val = clamp_to_int(length.val() * 2.54);
 								} else
 								{
 									if(doc)
 									{
 										doc->cvt_units(length, doc->container()->get_default_font_size());
 									}
-									expr.val = (int) length.val();
+									expr.val = clamp_to_int(length.val());
 								}
 							}
 						}

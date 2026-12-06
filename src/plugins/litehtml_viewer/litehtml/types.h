@@ -2,6 +2,7 @@
 #define LH_TYPES_H
 
 #include <cstdlib>
+#include <climits>
 #include <memory>
 #include <map>
 #include <vector>
@@ -24,6 +25,26 @@ namespace litehtml
 
 	typedef unsigned char	byte;
 	typedef unsigned int	ucode_t;
+
+	// converts a CSS-derived float or double to int: a cast of a value out
+	// of the int range (or of an infinity or a NaN) is undefined behavior,
+	// so clamp it, NaN giving 0
+	inline int clamp_to_int(double val)
+	{
+		if(val != val)
+		{
+			return 0;
+		}
+		if(val >= (double) INT_MAX)
+		{
+			return INT_MAX;
+		}
+		if(val <= (double) INT_MIN)
+		{
+			return INT_MIN;
+		}
+		return (int) val;
+	}
 
 	struct margins
 	{

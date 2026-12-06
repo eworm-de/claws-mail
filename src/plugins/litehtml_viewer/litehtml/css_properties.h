@@ -332,7 +332,7 @@ namespace litehtml
 
 	inline int css_properties::get_z_index() const
 	{
-		return (int)m_z_index.val();
+		return clamp_to_int(m_z_index.val());
 	}
 
 	inline void css_properties::set_z_index(int mZIndex)
@@ -528,7 +528,7 @@ namespace litehtml
 
 	inline int css_properties::get_font_size() const
 	{
-		return (int)m_font_size.val();
+		return clamp_to_int(m_font_size.val());
 	}
 
 	inline void css_properties::set_font_size(int mFontSize)
