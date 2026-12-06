@@ -1091,10 +1091,16 @@ static gint news_get_num_list(Folder *folder, FolderItem *item, GSList **msgnum_
 		return -1;
 	}
 
-	dir = news_folder_get_path(folder);
-	if (num <= 0)
-		remove_all_numbered_files(dir);
-	else if (last < first)
+	/* the articles are cached in the group's directory */
+	dir = folder_item_get_path(item);
+	if (dir != NULL && !is_dir_exist(dir)) {
+		g_free(dir);
+		dir = NULL;
+	}
+	if (num <= 0) {
+		if (dir != NULL)
+			remove_all_numbered_files(dir);
+	} else if (last < first)
 		log_warning(LOG_PROTOCOL, _("invalid article range: %d - %d\n"),
 			    first, last);
 	else {
@@ -1103,9 +1109,11 @@ static gint news_get_num_list(Folder *folder, FolderItem *item, GSList **msgnum_
 						       GINT_TO_POINTER(i));
 			nummsgs++;
 		}
-		debug_print("removing old messages from %d to %d in %s\n",
-			    first, last, dir);
-		remove_numbered_files(dir, 1, first - 1);
+		if (dir != NULL) {
+			debug_print("removing old messages from %d to %d in %s\n",
+				    first, last, dir);
+			remove_numbered_files(dir, 1, first - 1);
+		}
 	}
 	g_free(dir);
 	news_folder_unlock(NEWS_FOLDER(item->folder));
