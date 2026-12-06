@@ -834,46 +834,41 @@ GList *add_history(GList *list, const gchar *str)
 
 void remove_return(gchar *str)
 {
-	register gchar *p = str;
+	register gchar *p, *q;
 
-	while (*p) {
-		if (*p == '\n' || *p == '\r')
-			memmove(p, p + 1, strlen(p));
-		else
-			p++;
+	for (p = q = str; *p; p++) {
+		if (*p != '\n' && *p != '\r')
+			*q++ = *p;
 	}
+	*q = '\0';
 }
 
 void remove_space(gchar *str)
 {
-	register gchar *p = str;
-	register gint spc;
+	register gchar *p, *q;
 
-	while (*p) {
-		spc = 0;
-		while (g_ascii_isspace(*(p + spc)))
-			spc++;
-		if (spc)
-			memmove(p, p + spc, strlen(p + spc) + 1);
-		else
-			p++;
+	for (p = q = str; *p; p++) {
+		if (!g_ascii_isspace(*p))
+			*q++ = *p;
 	}
+	*q = '\0';
 }
 
 void unfold_line(gchar *str)
 {
-	register gchar *ch;
+	register gchar *ch, *out;
 	register gunichar c;
 	register gint len;
 
 	ch = str; /* iterator for source string */
+	out = str; /* where the result is written, never ahead of ch */
 
 	while (*ch != 0) {
 		c = g_utf8_get_char_validated(ch, -1);
 
 		if (c == (gunichar)-1 || c == (gunichar)-2) {
 			/* non-unicode byte, move past it */
-			ch++;
+			*out++ = *ch++;
 			continue;
 		}
 
@@ -882,18 +877,16 @@ void unfold_line(gchar *str)
 		if ((!g_unichar_isdefined(c) || !g_unichar_isprint(c) ||
 				g_unichar_isspace(c)) && c != 173) {
 			/* replace anything bad or whitespacey with a single space */
-			*ch = ' ';
-			ch++;
-			if (len > 1) {
-				/* move rest of the string forwards, since we just replaced
-				 * a multi-byte sequence with one byte */
-				memmove(ch, ch + len-1, strlen(ch + len-1) + 1);
-			}
+			*out++ = ' ';
+			ch += len;
 		} else {
 			/* A valid unicode character, copy it. */
+			memmove(out, ch, len);
+			out += len;
 			ch += len;
 		}
 	}
+	*out = '\0';
 }
 
 void subst_char(gchar *str, gchar orig, gchar subst)
