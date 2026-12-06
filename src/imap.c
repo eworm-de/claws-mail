@@ -5769,6 +5769,29 @@ static int imap_flags_to_flags(struct mailimap_mbx_list_flags * imap_flags)
   return flags;
 }
 
+/* A folder path is safe to use below the cache directory if none of its
+   components is "." or ".." */
+static gboolean imap_folder_path_is_safe(const gchar *path)
+{
+	const gchar *p = path;
+
+	if (path == NULL)
+		return FALSE;
+
+	while (*p != '\0') {
+		const gchar *end = strchr(p, '/');
+		gsize len = end ? (gsize)(end - p) : strlen(p);
+
+		if ((len == 1 && p[0] == '.') ||
+		    (len == 2 && p[0] == '.' && p[1] == '.'))
+			return FALSE;
+		if (end == NULL)
+			break;
+		p = end + 1;
+	}
+	return TRUE;
+}
+
 static GSList * imap_list_from_lep(IMAPFolder * folder,
 				   clist * list, const gchar * real_path, gboolean all)
 {
@@ -5824,6 +5847,19 @@ static GSList * imap_list_from_lep(IMAPFolder * folder,
 
 			loc_name = imap_modified_utf7_to_utf8(base, FALSE);
 			loc_path = imap_modified_utf7_to_utf8(dup_name, FALSE);
+
+			/* The folder path names the local cache directory
+			   (imap_item_get_path()): refuse server-supplied names
+			   that would escape it, also via encoded dots. */
+			if (!imap_folder_path_is_safe(loc_path)) {
+				g_warning("IMAP: ignoring folder with unsafe name '%s'",
+					  loc_path);
+				g_free(base);
+				g_free(loc_path);
+				g_free(loc_name);
+				free(dup_name);
+				continue;
+			}
 
 			new_item = folder_item_new(FOLDER(folder), loc_name, loc_path);
 			if ((flags & ETPAN_IMAP_MB_NOINFERIORS) != 0)
