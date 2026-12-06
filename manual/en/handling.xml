@@ -115,6 +115,24 @@
 	button is available to help you define the action to take.
     </para>
     <para>
+	The <quote>test</quote> condition (true when the command exits with
+	status 0) and the <quote>execute</quote> action run a shell command, in
+	which the following symbols are replaced with data from the message:
+	<literal>%s</literal> subject, <literal>%f</literal> From,
+	<literal>%t</literal> To, <literal>%c</literal> Cc,
+	<literal>%d</literal> date, <literal>%i</literal> Message-ID,
+	<literal>%n</literal> Newsgroups, <literal>%r</literal> In-Reply-To,
+	<literal>%F</literal> the file holding the message, and
+	<literal>%%</literal> a literal <literal>%</literal>. These values come
+	from the sender, so each of them is inserted with every character
+	that is not a letter, a digit or <literal>/</literal> escaped by a
+	backslash, which makes it a single, inert word of the command. Do not
+	put the symbols inside quotes: within <literal>'%s'</literal> or
+	<literal>"%s"</literal> the backslashes are no longer removed by the
+	shell, the value is altered, and inside single quotes a sender can end
+	the quoting and add commands of their own.
+    </para>
+    <para>
 	A condition on a header can test whether that header is present at all,
 	instead of testing its value: choose <quote>exists</quote> or
 	<quote>doesn't exist</quote> in the <quote>Define...</quote> dialogue,

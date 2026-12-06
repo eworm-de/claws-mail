@@ -91,6 +91,26 @@
 	l'action.
     </para>
     <para>
+	La condition <quote>test</quote> (vraie lorsque la commande se termine
+	avec le code 0) et l'action <quote>execute</quote> lancent une commande
+	shell dans laquelle les symboles suivants sont remplacés par des
+	données du message&nbsp;: <literal>%s</literal> sujet,
+	<literal>%f</literal> expéditeur (From), <literal>%t</literal>
+	destinataires (To), <literal>%c</literal> copie (Cc),
+	<literal>%d</literal> date, <literal>%i</literal> Message-ID,
+	<literal>%n</literal> groupes de discussion (Newsgroups),
+	<literal>%r</literal> In-Reply-To, <literal>%F</literal> le fichier
+	contenant le message, et <literal>%%</literal> un
+	<literal>%</literal>. Ces valeurs viennent de l'expéditeur&nbsp;; chacune
+	est donc insérée avec tout caractère autre qu'une lettre, un chiffre
+	ou <literal>/</literal> précédé d'une barre oblique inverse, ce qui en
+	fait un seul mot inerte de la commande. Ne placez pas ces symboles
+	entre guillemets&nbsp;: dans <literal>'%s'</literal> ou
+	<literal>"%s"</literal>, le shell ne retire plus les barres obliques
+	inverses, la valeur est altérée, et entre apostrophes un expéditeur
+	peut fermer la citation et ajouter ses propres commandes.
+    </para>
+    <para>
 	Une condition portant sur un en-tête peut tester la seule présence de
 	cet en-tête, au lieu de tester sa valeur&nbsp;: choisissez
 	<quote>existe</quote> ou <quote>n'existe pas</quote> dans la boîte de
