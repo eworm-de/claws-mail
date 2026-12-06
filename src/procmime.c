@@ -1421,6 +1421,12 @@ static int procmime_parse_mimepart(MimeInfo *parent,
 			     guint length,
 			     gboolean short_scan);
 
+/* Maximum number of MIME parts parsed in one message; the count left for the
+ * message being scanned (scans run in the main thread; nested scans, e.g. of
+ * decrypted content, save and restore it). */
+#define MAX_MIME_PARTS	10000
+static guint parse_parts_left = MAX_MIME_PARTS;
+
 static void procmime_parse_message_rfc822(MimeInfo *mimeinfo, gboolean short_scan)
 {
 	HeaderEntry hentry[] = {{"Content-Type:",  NULL, TRUE},
@@ -2042,6 +2048,14 @@ static int procmime_parse_mimepart(MimeInfo *parent,
 			procmime_mimeinfo_free_all(&mimeinfo);
 			return -1;			
 		}
+		if (parse_parts_left == 0) {
+			/* same for the number of parts: each one costs memory,
+			 * and appending to a long list of siblings is linear */
+			procmime_mimeinfo_free_all(&mimeinfo);
+			parent->broken = TRUE;
+			return -1;
+		}
+		parse_parts_left--;
 		g_node_append(parent->node, mimeinfo->node);
 	}
 	mimeinfo->data.filename = g_strdup(filename);
@@ -2171,6 +2185,7 @@ static MimeInfo *procmime_scan_file_with_offset(const gchar *filename, glong off
 {
 	MimeInfo *mimeinfo;
 	GStatBuf buf;
+	guint saved_parts_left;
 
 	if (g_stat(filename, &buf) < 0) {
 		FILE_OP_ERROR(filename, "stat");
@@ -2186,7 +2201,10 @@ static MimeInfo *procmime_scan_file_with_offset(const gchar *filename, glong off
 	mimeinfo->offset = offset;
 	mimeinfo->length = buf.st_size - offset;
 
+	saved_parts_left = parse_parts_left;
+	parse_parts_left = MAX_MIME_PARTS;
 	procmime_parse_message_rfc822(mimeinfo, short_scan);
+	parse_parts_left = saved_parts_left;
 	if (debug_get_mode())
 		output_mime_structure(mimeinfo, 0);
 
