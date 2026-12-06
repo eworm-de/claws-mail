@@ -50,22 +50,25 @@
 #include "prefs_common.h"
 #include "file-utils.h"
 
+/* MMAP_TO_GUINT32*(): each byte is made an unsigned 32-bit value before
+ * shifting; shifting the int promotion of a byte >= 0x80 by 24 overflows
+ * int */
 #if G_BYTE_ORDER == G_BIG_ENDIAN
 #define bswap_32(x) \
      ((((x) & 0xff000000) >> 24) | (((x) & 0x00ff0000) >>  8) | \
       (((x) & 0x0000ff00) <<  8) | (((x) & 0x000000ff) << 24))
      
 #define MMAP_TO_GUINT32(x)	\
-	(((x[3]&0xff)) |	\
-	 ((x[2]&0xff) << 8) |	\
-	 ((x[1]&0xff) << 16) |	\
-	 ((x[0]&0xff) << 24))
+	((((guint32)(x[3]&0xff))) |	\
+	 (((guint32)(x[2]&0xff)) << 8) |	\
+	 (((guint32)(x[1]&0xff)) << 16) |	\
+	 (((guint32)(x[0]&0xff)) << 24))
 
 #define MMAP_TO_GUINT32_SWAPPED(x)	\
-	(((x[0]&0xff)) |		\
-	 ((x[1]&0xff) << 8) |		\
-	 ((x[2]&0xff) << 16) |		\
-	 ((x[3]&0xff) << 24))
+	((((guint32)(x[0]&0xff))) |		\
+	 (((guint32)(x[1]&0xff)) << 8) |		\
+	 (((guint32)(x[2]&0xff)) << 16) |		\
+	 (((guint32)(x[3]&0xff)) << 24))
 
 static gboolean msgcache_use_mmap_read = TRUE;
 
@@ -73,16 +76,16 @@ static gboolean msgcache_use_mmap_read = TRUE;
 #define bswap_32(x) (x)
 
 #define MMAP_TO_GUINT32(x)	\
-	(((x[0]&0xff)) |	\
-	 ((x[1]&0xff) << 8) |	\
-	 ((x[2]&0xff) << 16) |	\
-	 ((x[3]&0xff) << 24))
+	((((guint32)(x[0]&0xff))) |	\
+	 (((guint32)(x[1]&0xff)) << 8) |	\
+	 (((guint32)(x[2]&0xff)) << 16) |	\
+	 (((guint32)(x[3]&0xff)) << 24))
 
 #define MMAP_TO_GUINT32_SWAPPED(x)	\
-	(((x[0]&0xff)) |		\
-	 ((x[1]&0xff) << 8) |		\
-	 ((x[2]&0xff) << 16) |		\
-	 ((x[3]&0xff) << 24))
+	((((guint32)(x[0]&0xff))) |		\
+	 (((guint32)(x[1]&0xff)) << 8) |		\
+	 (((guint32)(x[2]&0xff)) << 16) |		\
+	 (((guint32)(x[3]&0xff)) << 24))
 
 static gboolean msgcache_use_mmap_read = TRUE;
 #endif
