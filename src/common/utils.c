@@ -2456,6 +2456,10 @@ gchar *get_outgoing_rfc2822_str(FILE *fp)
 					break;
 			}
 		} else {
+			/* dot-stuffing applies to every line of the
+			 * DATA, not only the body (RFC 5321 4.5.2) */
+			if (buf[0] == '.')
+				g_string_append_c(str, '.');
 			g_string_append(str, buf);
 			g_string_append(str, "\r\n");
 			if (buf[0] == '\0')
