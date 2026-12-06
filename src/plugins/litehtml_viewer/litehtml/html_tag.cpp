@@ -210,6 +210,13 @@ void litehtml::html_tag::apply_stylesheet( const litehtml::css& stylesheet )
 			{
 				auto apply_before_after = [&]()
 					{
+						// a ::before/::after element has no pseudo-elements of
+						// its own: creating one for it, which a selector such as
+						// :nth-child(1)::before also matches, recursed endlessly
+						if (dynamic_cast<el_before_after_base*>(this) != nullptr)
+						{
+							return;
+						}
 						const auto& content_property = sel->m_style->get_property(_content_);
 						bool content_none = content_property.m_type == prop_type_string && content_property.m_string == "none";
 						bool create = !content_none && (sel->m_right.m_attrs.size() > 1 || sel->m_right.m_tag != star_id);
