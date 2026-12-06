@@ -2927,6 +2927,10 @@ fetch_to_env_info(struct mailimap_msg_att * msg_att, GSList **tags)
 		return NULL;
 	info->uid = uid;
 	info->headers = strdup(headers);
+	if (info->headers == NULL) {
+		free(info);
+		return NULL;
+	}
 	info->size = size;
 	info->flags = imap_flags_to_flags(att_dyn, tags);
 	
@@ -2971,7 +2975,19 @@ imap_fetch_result_to_envelop_list(clist * fetch_result,
 			struct imap_fetch_env_info * env_info;
 	    		GSList *tags = NULL;
 
+			uint32_t uid;
+			char * headers;
+
 			msg_att = clist_content(cur);
+
+			/* The result also holds any untagged FETCH the server
+			   sent during the command, such as a flag change made
+			   by another client ("* 12 FETCH (FLAGS (\\Seen))").
+			   Those carry no headers (or no UID) and are not part
+			   of the answer: skip them. */
+			imap_get_msg_att_info(msg_att, &uid, &headers, NULL, NULL);
+			if (uid == 0 || headers == NULL)
+				continue;
 
 			env_info = fetch_to_env_info(msg_att, &tags);
 			if (env_info == NULL) {
