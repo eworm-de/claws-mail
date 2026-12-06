@@ -564,6 +564,7 @@ struct _PrefsCommon
 	gint never_send_retrcpt;
 	gint hide_quotes;
 	gboolean unsafe_ssl_certs;
+	gboolean unsafe_mailto_attach_insert;
 	gboolean real_time_sync;
 	gboolean show_save_all_success;
 	gboolean show_save_all_failure;

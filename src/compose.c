@@ -904,7 +904,10 @@ static void compose_create_tags(GtkTextView *text, Compose *compose)
 Compose *compose_new(PrefsAccount *account, const gchar *mailto,
 		     GList *attach_files)
 {
-	return compose_generic_new(account, mailto, NULL, attach_files, NULL, FALSE);
+	/* mailto: links from messages: attach= and insert= only when the
+	   user has re-allowed them (hidden preference) */
+	return compose_generic_new(account, mailto, NULL, attach_files, NULL,
+				   prefs_common.unsafe_mailto_attach_insert);
 }
 
 Compose *compose_new_with_mailto_files(PrefsAccount *account, const gchar *mailto,
@@ -915,7 +918,8 @@ Compose *compose_new_with_mailto_files(PrefsAccount *account, const gchar *mailt
 
 Compose *compose_new_with_folderitem(PrefsAccount *account, FolderItem *item, const gchar *mailto)
 {
-	return compose_generic_new(account, mailto, item, NULL, NULL, FALSE);
+	return compose_generic_new(account, mailto, item, NULL, NULL,
+				   prefs_common.unsafe_mailto_attach_insert);
 }
 
 Compose *compose_new_with_list( PrefsAccount *account, GList *listAddress )

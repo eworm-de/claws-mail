@@ -1094,6 +1094,19 @@
 	</listitem>
       </varlistentry>
       <varlistentry>
+	<term><literal>unsafe_mailto_attach_insert</literal></term>
+	<listitem>
+	  <para>
+    Honour the 'attach' and 'insert' fields of mailto: links found in
+    messages (in the message body, in HTML parts and in the Mailing-List
+    menu) when set to '1'. These fields attach or insert local files into
+    the new message, so a sender could use them to get your files sent
+    back; they are therefore ignored by default ('0'). mailto: URLs given
+    on the command line are not affected.
+	  </para>
+	</listitem>
+      </varlistentry>
+      <varlistentry>
 	<term><literal>use_networkmanager</literal></term>
 	<listitem>
 	  <para>

@@ -1276,6 +1276,8 @@ static PrefParam param[] = {
 	 NULL, NULL, NULL},
 	{"unsafe_ssl_certs", "FALSE", &prefs_common.unsafe_ssl_certs, P_BOOL,
 	 NULL, NULL, NULL},
+	{"unsafe_mailto_attach_insert", "FALSE", &prefs_common.unsafe_mailto_attach_insert,
+	 P_BOOL, NULL, NULL, NULL},
 #ifndef GENERIC_UMPC
 	{"real_time_sync", "FALSE", &prefs_common.real_time_sync, P_BOOL,
 	 NULL, NULL, NULL},
