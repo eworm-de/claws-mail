@@ -229,6 +229,8 @@ static gint lock_socket_remove		(void);
 static void lock_socket_input_cb	(gpointer	   data,
 					 gint		   source,
 					 GIOCondition      condition);
+static const gchar *lock_socket_cmd_arg	(const gchar	  *buf,
+					 const gchar	  *cmd);
 
 static void open_compose_new		(const gchar	*address,
 					 GList		*attach_files);
@@ -2623,6 +2625,18 @@ static GPtrArray *get_folder_item_list(gint sock)
 	return folders;
 }
 
+/* The argument of a remote command line "<cmd> <arg>": what follows cmd
+   and its separator, or "" when the line holds the command only (the
+   separator may be missing too). */
+static const gchar *lock_socket_cmd_arg(const gchar *buf, const gchar *cmd)
+{
+	size_t len = strlen(cmd);
+
+	if (buf[len] == '\0')
+		return "";
+	return buf + len + 1;
+}
+
 static void lock_socket_input_cb(gpointer data,
 				 gint source,
 				 GIOCondition condition)
@@ -2664,15 +2678,18 @@ static void lock_socket_input_cb(gpointer data,
 		AttachInfo *ainfo;
 		gchar *mailto;
 
-		mailto = g_strdup(buf + strlen("compose_attach") + 1);
+		mailto = g_strdup(lock_socket_cmd_arg(buf, "compose_attach"));
 		while (fd_gets(sock, buf, sizeof(buf) - 1) > 0) {
 			buf[sizeof(buf) - 1] = '\0';
 			strretchomp(buf);
 			if (!g_strcmp0(buf, "."))
 				break;
+			/* "attach <file>" or "insert <file>" */
+			if (strchr(buf, ' ') == NULL)
+				continue;
 
 			ainfo = g_new0(AttachInfo, 1);
-			ainfo->file = g_strdup(strstr(buf, " ") + 1);
+			ainfo->file = g_strdup(strchr(buf, ' ') + 1);
 			ainfo->insert = !STRNCMP(buf, "insert ");
 			files = g_list_append(files, ainfo);
 		}
@@ -2688,10 +2705,10 @@ static void lock_socket_input_cb(gpointer data,
 		g_list_free(files);
 		g_free(mailto);
 	} else if (!STRNCMP(buf, "compose")) {
-		open_compose_new(buf + strlen("compose") + 1, NULL);
+		open_compose_new(lock_socket_cmd_arg(buf, "compose"), NULL);
 	} else if (!STRNCMP(buf, "subscribe")) {
 		main_window_popup(mainwin);
-		folder_subscribe(buf + strlen("subscribe") + 1);
+		folder_subscribe(lock_socket_cmd_arg(buf, "subscribe"));
 	} else if (!STRNCMP(buf, "send")) {
 		send_queue();
 	} else if (!STRNCMP(buf, "connection_status")) {
