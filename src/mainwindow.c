@@ -3526,8 +3526,11 @@ static void get_url_part (const gchar **buffer, gchar *url_decoded)
 	}
 	/* Ignore spaces, comments  and tabs () */
 	for (;*buf == ' ' || *buf == '(' || *buf == '\t'; buf++)
-		if (*buf == '(')
+		if (*buf == '(') {
 			for (;*buf != ')' && *buf != 0x00; buf++);
+			if (*buf == 0x00)
+				break;
+		}
 	
 	/* First non space and non comment must be a < */
 	if (*buf =='<' ) {
@@ -3562,8 +3565,11 @@ static void get_url_part (const gchar **buffer, gchar *url_decoded)
 	/* Prepare the work for the next url in the list */
 	/* after the closing bracket >, ignore space, comments and tabs */
 	for (;buf && *buf && (*buf == ' ' || *buf == '(' || *buf == '\t'); buf++)
-		if (*buf == '(')
+		if (*buf == '(') {
 			for (;*buf != ')' && *buf != 0x00; buf++);
+			if (*buf == 0x00)
+				break;
+		}
 			
 	if (!buf || !*buf) {
 		*buffer = NULL;
