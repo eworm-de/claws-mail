@@ -630,24 +630,28 @@ static gint rssyl_rename_folder(Folder *folder, FolderItem *item,
 	basenewpath = g_strdelimit(g_strdup(name), G_DIR_SEPARATOR_S, '_');
 	newpath = g_strconcat(dirname, G_DIR_SEPARATOR_S, basenewpath, NULL);
 	g_free(dirname);
-	g_free(basenewpath);
 
 	if (g_rename(oldpath, newpath) < 0) {
 		FILE_OP_ERROR(oldpath, "rename");
 		g_free(oldpath);
 		g_free(newpath);
+		g_free(basenewpath);
 		return -1;
 	}
 
 	g_free(oldpath);
 	g_free(newpath);
 
+	/* the item's path is the directory just renamed: the name with its
+	   separators replaced, not the name itself (a feed's title, which
+	   could otherwise point the folder outside the RSSyl directory) */
 	if (strchr(item->path, G_DIR_SEPARATOR) != NULL) {
 		dirname = g_path_get_dirname(item->path);
-		utf8newpath = g_strconcat(dirname, G_DIR_SEPARATOR_S, name, NULL);
+		utf8newpath = g_strconcat(dirname, G_DIR_SEPARATOR_S, basenewpath, NULL);
 		g_free(dirname);
 	} else
-		utf8newpath = g_strdup(name);
+		utf8newpath = g_strdup(basenewpath);
+	g_free(basenewpath);
 
 	g_free(item->name);
 	item->name = g_strdup(name);
