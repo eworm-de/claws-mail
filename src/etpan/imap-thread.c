@@ -2701,7 +2701,7 @@ static void fetch_content_run(struct etpan_thread_op * op)
 	result->error = r;
 	
 	if (r == MAILIMAP_NO_ERROR) {
-		fd = g_open(param->filename, O_RDWR | O_CREAT, 0600);
+		fd = g_open(param->filename, O_RDWR | O_CREAT | O_TRUNC, 0600);
 		if (fd < 0) {
 			result->error = MAILIMAP_ERROR_FETCH;
 			goto free;
