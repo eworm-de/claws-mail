@@ -1926,8 +1926,10 @@ gboolean sgpgme_propose_pgp_key_search(const gchar *email_addr)
 	if (message == NULL) {
 		// a NULL message means that at least one valid key
 		// is already present in the keyring
+		gchar *escaped = g_markup_escape_text(email_addr, -1);
 		alertpanel_notice(_("The public key for %s is already "
-				    "in your keyring."), email_addr);
+				    "in your keyring."), escaped);
+		g_free(escaped);
 		return TRUE;
 	}
 
@@ -1979,7 +1981,7 @@ gboolean sgpgme_propose_pgp_key_search(const gchar *email_addr)
 			res = import_desired_key(ctx, email_addr);
 		} else {
 			GtkWidget * properties = gpgkey_property_view(r_key);
-			buf = g_strdup_printf(
+			buf = g_markup_printf_escaped(
 					r_key->expired
 					? _("An <b>expired</b> public key for <b>%s</b> was found.\nAdd it to your keyring?\n")
 					: _("A public key for <b>%s</b> was found.\nAdd it to your keyring?\n"),
@@ -2001,8 +2003,11 @@ gboolean sgpgme_propose_pgp_key_search(const gchar *email_addr)
 			else
 				res = FALSE;
 		}
-		if (res)
-			alertpanel_notice(_("The public key for <b>%s</b> is now in your keyring."), email_addr);
+		if (res) {
+			gchar *escaped = g_markup_escape_text(email_addr, -1);
+			alertpanel_notice(_("The public key for <b>%s</b> is now in your keyring."), escaped);
+			g_free(escaped);
+		}
 	} else {
 		if (val == G_ALERTOTHER)
 			alertpanel_error(_("Cannot locate the missing key from Web Key Directory."));

@@ -1876,7 +1876,7 @@ static gint mimeview_write_part(const gchar *filename,
 		else 
 			tmp = g_strdup(filename);
 		
-		res = g_strdup_printf(_("Overwrite existing file '%s'?"),
+		res = g_markup_printf_escaped(_("Overwrite existing file '%s'?"),
 				      tmp);
 		g_free(tmp);
 		aval = alertpanel(_("Overwrite"), res, NULL, _("_No"),

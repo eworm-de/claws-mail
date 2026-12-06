@@ -6647,7 +6647,10 @@ static gboolean tooltip_cb (GtkWidget  *widget,
 	formatted = g_strdup(text);
 	g_strstrip(formatted);
 
-	if ((vert_layout || small_layout) && prefs_common.two_line_vert)
+	/* only the subject column holds markup (in two-line mode); the other
+	   columns, and From/To above, are plain sender-controlled text */
+	if ((vert_layout || small_layout) && prefs_common.two_line_vert &&
+	    column == summaryview->col_pos[S_COL_SUBJECT])
 		gtk_tooltip_set_markup (tooltip, formatted);
 	else 
 	                gtk_tooltip_set_text (tooltip, formatted);

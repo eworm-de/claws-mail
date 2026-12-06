@@ -204,9 +204,16 @@ static gboolean attwarn_before_send_hook(gpointer source, gpointer data)
 		AlertValue aval;
 		gchar *message;
 		gchar *bold_text;
-		
-		bold_text = g_strdup_printf("<span weight=\"bold\">%.20s</span>...",
-				mention->context);
+		gchar *context;
+
+		/* the text may be quoted from a received message: escape
+		   it, and cut it at a character, not a byte, boundary */
+		context = g_utf8_validate(mention->context, -1, NULL)
+			? g_utf8_substring(mention->context, 0, 20)
+			: g_strndup(mention->context, 20);
+		bold_text = g_markup_printf_escaped("<span weight=\"bold\">%s</span>...",
+				context);
+		g_free(context);
 		message = g_strdup_printf(
 				_("An attachment is mentioned in the mail you're sending, "
 				"but no file was attached. Mention appears on line %d, "
