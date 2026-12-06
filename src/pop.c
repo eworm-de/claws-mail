@@ -264,7 +264,8 @@ static gint pop3_getrange_stat_send(Pop3Session *session)
 
 static gint pop3_getrange_stat_recv(Pop3Session *session, const gchar *msg)
 {
-	if (sscanf(msg, "%d %d", &session->count, &session->total_bytes) != 2) {
+	if (sscanf(msg, "%d %d", &session->count, &session->total_bytes) != 2 ||
+	    session->count < 0 || session->count == G_MAXINT) {
 		log_error(LOG_PROTOCOL, _("POP protocol error\n"));
 		session->error_val = PS_PROTOCOL;
 		return -1;
@@ -272,7 +273,14 @@ static gint pop3_getrange_stat_recv(Pop3Session *session, const gchar *msg)
 		if (session->count == 0) {
 			session->uidl_is_valid = TRUE;
 		} else {
-			session->msg = g_new0(Pop3MsgInfo, session->count + 1);
+			/* the count comes from the server: fail, don't abort,
+			 * when it is too large to allocate */
+			session->msg = g_try_new0(Pop3MsgInfo, session->count + 1);
+			if (session->msg == NULL) {
+				log_error(LOG_PROTOCOL, _("POP protocol error\n"));
+				session->error_val = PS_PROTOCOL;
+				return -1;
+			}
 			session->cur_msg = 1;
 		}
 	}
