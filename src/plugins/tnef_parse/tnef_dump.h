@@ -24,5 +24,6 @@
 gboolean SaveVCalendar(FILE *fptr, TNEFStruct *TNEF);
 gboolean SaveVCard(FILE *fptr, TNEFStruct *TNEF);
 gboolean SaveVTask(FILE *fptr, TNEFStruct *TNEF);
+BYTE *tnef_decompress_rtf(variableLength *p, int *size);
 
 #endif

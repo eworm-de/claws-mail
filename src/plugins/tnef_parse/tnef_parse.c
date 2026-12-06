@@ -232,7 +232,7 @@ MimeInfo *tnef_parse_rtf(TNEFStruct *tnef, variableLength *tmp_var)
 {
 	variableLength buf;
 	MimeInfo *info = NULL;
-	buf.data = DecompressRTF(tmp_var, &(buf.size));
+	buf.data = tnef_decompress_rtf(tmp_var, &(buf.size));
 	if (buf.data) {
 		info = tnef_dump_file("message.rtf", buf.data, buf.size);
 		free(buf.data);

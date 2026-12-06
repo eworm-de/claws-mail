@@ -91,6 +91,60 @@ static DDWORD vl_ddword(variableLength *vl) {
     return value;
 }
 
+/* DecompressRTF() of libytnef (2.1.2 and earlier) copies a stored
+   ("MELA") stream with the length its header announces, without checking
+   it and without setting *size, and may read two bytes past the end of a
+   compressed ("LZFu") one, whose announced length it allocates as it is.
+   Check the header here, copy a stored stream ourselves, and give the
+   library a zero-padded copy of a compressed one. The result is to be
+   freed with free(), like the library's. */
+BYTE *tnef_decompress_rtf(variableLength *p, int *size) {
+    guint32 comp_size, raw_size, magic;
+    variableLength padded;
+    BYTE *res;
+
+    *size = 0;
+    if (p == NULL || p == MAPI_UNDEFINED || p->data == NULL || p->size < 20)
+        return NULL;
+    memcpy(&comp_size, p->data, 4);
+    memcpy(&raw_size, p->data + 4, 4);
+    memcpy(&magic, p->data + 8, 4);
+    comp_size = GUINT32_FROM_LE(comp_size);
+    raw_size = GUINT32_FROM_LE(raw_size);
+    magic = GUINT32_FROM_LE(magic);
+    if (comp_size != (guint32)p->size - 4)
+        return NULL;
+
+    if (magic == 0x414c454d) {
+        /* stored: the data follows the 16-byte header */
+        if (raw_size > (guint32)p->size - 16)
+            return NULL;
+        res = malloc(raw_size + 1);
+        if (res == NULL)
+            return NULL;
+        memcpy(res, p->data + 16, raw_size);
+        res[raw_size] = '\0';
+        *size = raw_size;
+        return res;
+    }
+    if (magic != 0x75465a4c)
+        return NULL;
+
+    /* compressed: LZFu expands at most about 8 times */
+    if (raw_size / 9 > (guint32)p->size)
+        return NULL;
+    padded.size = p->size;
+    padded.data = calloc(p->size + 2, 1);
+    if (padded.data == NULL)
+        return NULL;
+    memcpy(padded.data, p->data, p->size);
+    res = DecompressRTF(&padded, size);
+    free(padded.data);
+    if (res == NULL)
+        *size = 0;
+    return res;
+}
+
 static void vl_systime(variableLength *vl, dtr *thedate) {
     DDWORD value = vl_ddword(vl);
 
@@ -544,7 +598,7 @@ gboolean SaveVCalendar(FILE *fptr, TNEFStruct *TNEF) {
                                 PROP_TAG(PT_BINARY, PR_RTF_COMPRESSED)))
                 != MAPI_UNDEFINED) {
             variableLength buf;
-            if ((buf.data = DecompressRTF(filename, &(buf.size))) != NULL) {
+            if ((buf.data = tnef_decompress_rtf(filename, &(buf.size))) != NULL) {
                 fprintf(fptr, "DESCRIPTION:");
                 PrintRTF(fptr, &buf);
                 free(buf.data);
