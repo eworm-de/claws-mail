@@ -2033,6 +2033,9 @@ result_to_uid_list(clist * fetch_result, carray ** result)
 		
 		uid = 0;
 		imap_get_msg_att_info(msg_att, &uid, NULL, NULL, NULL);
+		/* unsolicited FETCH (flag change...) without a UID */
+		if (uid == 0)
+			continue;
 		
 		puid = malloc(sizeof(* puid));
 		if (puid == NULL) {
