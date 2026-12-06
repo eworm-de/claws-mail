@@ -1901,7 +1901,14 @@ static void update_subscription_finish(const gchar *uri, gchar *feed, gboolean v
 				title = g_path_get_basename(strstr(uri,"://")+3);
 			else
 				title = g_strdup(uri);
-			subst_for_filename(title);
+		}
+		/* the title, chosen by the calendar's server, becomes the
+		   folder's directory below the vcalendar one (prefixed with
+		   '.'): no separator, and no "" or "." making it "." or ".." */
+		subst_for_filename(title);
+		if (*title == '\0' || !strcmp(title, ".")) {
+			g_free(title);
+			title = g_strdup("_");
 		}
 		item = folder_create_folder(root->node->data, title);
 		if (!item) {
