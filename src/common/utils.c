@@ -934,7 +934,10 @@ void subst_for_shellsafe_filename(gchar *str)
 	if (!str)
 		return;
 	subst_for_filename(str);
-	subst_chars(str, " \"'|&;()<>'!{}[]",'_');
+	/* also everything that a shell expands in an unquoted word:
+	   these names are substituted into Actions command lines (%p), which
+	   run through /bin/sh, and into mailcap/user commands */
+	subst_chars(str, " \"'|&;()<>'!{}[]$`?^",'_');
 }
 
 gboolean is_ascii_str(const gchar *str)
