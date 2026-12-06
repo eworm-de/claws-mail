@@ -32,6 +32,8 @@
 #define AVATAR_SIZE 48
 /* https://github.com/mathiasbynens/small/pull/19 */
 #define MIN_PNG_SIZE 67L
+/* an avatar is at most 512x512; more is not an avatar */
+#define MAX_AVATAR_SIZE (2L * 1024 * 1024)
 #define MAX_URL_LENGTH 1024
 
 gint 		plugin_init	  	  (gchar **error);

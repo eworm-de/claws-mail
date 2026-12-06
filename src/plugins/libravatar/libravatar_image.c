@@ -36,7 +36,15 @@
 
 static size_t write_image_data_cb(void *ptr, size_t size, size_t nmemb, void *stream)
 {
-	size_t written = claws_fwrite(ptr, size, nmemb, (FILE *)stream);
+	size_t written;
+	long sofar = ftell((FILE *)stream);
+
+	/* returning less than given aborts the transfer (write error) */
+	if (sofar < 0 || sofar + size * nmemb > MAX_AVATAR_SIZE) {
+		debug_print("avatar larger than %ld bytes, aborting\n", MAX_AVATAR_SIZE);
+		return 0;
+	}
+	written = claws_fwrite(ptr, size, nmemb, (FILE *)stream);
 	debug_print("received %"G_GSIZE_FORMAT" bytes from avatar server\n", written);
 
 	return written;
