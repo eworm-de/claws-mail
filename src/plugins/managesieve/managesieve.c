@@ -588,8 +588,10 @@ static void unquote_inplace(gchar *str)
 	gchar *src, *dest;
 	if (*str != '"')
 		return;
-	for (src = str+1, dest = str; src && *src && *src != '"'; src++) {
-		if (*src == '\\') {
+	for (src = str+1, dest = str; *src && *src != '"'; src++) {
+		/* a final backslash escapes nothing: stepping over it would
+		   step over the terminating NUL */
+		if (*src == '\\' && *(src + 1) != '\0') {
 			src++;
 		}
 		*dest++ = *src;
