@@ -1800,14 +1800,16 @@ static void parse_parameters(const gchar *parameters, GHashTable *table)
 		if (down_attr) {
 			while (down_attr[0] == ' ')
 				down_attr++;
-			while (down_attr[strlen(down_attr)-1] == ' ') 
-				down_attr[strlen(down_attr)-1] = '\0';
+			len = strlen(down_attr);
+			while (len > 0 && down_attr[len - 1] == ' ')
+				down_attr[--len] = '\0';
 		} 
 
 		while (value[0] != '\0' && value[0] == ' ')
 			value++;
-		while (value[strlen(value)-1] == ' ') 
-			value[strlen(value)-1] = '\0';
+		len = strlen(value);
+		while (len > 0 && value[len - 1] == ' ')
+			value[--len] = '\0';
 
 		if (down_attr && strrchr(down_attr, '*') != NULL) {
 			gchar *tmpattr;
