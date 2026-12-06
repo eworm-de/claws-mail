@@ -9,6 +9,16 @@ void litehtml::table_grid::add_cell(const std::shared_ptr<render_item>& el)
 	cell.el = el;
 	cell.colspan	= atoi(el->src_el()->get_attr("colspan", "1"));
 	cell.rowspan	= atoi(el->src_el()->get_attr("rowspan", "1"));
+	// the spans index the grid: keep them within the limits HTML sets
+	// (an invalid, zero or negative value counts as 1)
+	if (cell.colspan < 1)
+		cell.colspan = 1;
+	else if (cell.colspan > 1000)
+		cell.colspan = 1000;
+	if (cell.rowspan < 1)
+		cell.rowspan = 1;
+	else if (cell.rowspan > 65534)
+		cell.rowspan = 65534;
 	cell.borders	= el->get_borders();
 
 	while( is_rowspanned( (int) m_cells.size() - 1, (int) m_cells.back().size() ) )
