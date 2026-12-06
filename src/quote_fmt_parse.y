@@ -157,7 +157,44 @@ gint quote_fmt_get_cursor_pos(void)
 	return cursor_pos;	
 }
 
+/* What the sub_expr being parsed is used as: the values of the symbols
+   inserted there come from the message (or the account) and must stay
+   literal, one argument of a command line or one component of a path. */
+enum {
+	SUB_EXPR_NONE,
+	SUB_EXPR_COMMAND,	/* |p{} |A{}: split with g_shell_parse_argv() */
+	SUB_EXPR_PATH		/* |f{} |a{}: a file path */
+};
+static gint sub_expr_kind = SUB_EXPR_NONE;
+
+static void add_buffer_value(const gchar *s)
+{
+	gchar *tmp;
+
+	if (s == NULL || current != &sub_expr || sub_expr_kind == SUB_EXPR_NONE) {
+		add_buffer(s);
+		return;
+	}
+	if (sub_expr_kind == SUB_EXPR_COMMAND) {
+		tmp = g_shell_quote(s);
+	} else {
+		/* no directory change through the value */
+		tmp = g_strdup(s);
+		g_strdelimit(tmp, "/\\", '_');
+		if (!strcmp(tmp, ".") || !strcmp(tmp, ".."))
+			*tmp = '_';
+	}
+	add_buffer(tmp);
+	g_free(tmp);
+}
+
+/* a symbol's value: quoted when in the sub_expr of a command or a path */
 #define INSERT(buf) \
+	if (stacksize != 0 && visible[stacksize - 1])\
+		add_buffer_value(buf); \
+
+/* a character written by the template's author, as is */
+#define INSERT_LITERAL(buf) \
 	if (stacksize != 0 && visible[stacksize - 1])\
 		add_buffer(buf); \
 
@@ -216,6 +253,7 @@ void quote_fmt_init(MsgInfo *info, const gchar *my_quote_str,
 	main_expr.bufmax = 0;
 	sub_expr.bufmax = 0;
 	current = &main_expr;
+	sub_expr_kind = SUB_EXPR_NONE;
 	clear_buffer();
 	error = 0;
 	line = 1;
@@ -792,7 +830,7 @@ special:
 	}
 	| SHOW_PERCENT
 	{
-		INSERT("%");
+		INSERT_LITERAL("%");
 	}
 	| SHOW_CC
 	{
@@ -881,35 +919,35 @@ special:
 	}
 	| SHOW_BACKSLASH
 	{
-		INSERT("\\");
+		INSERT_LITERAL("\\");
 	}
 	| SHOW_TAB
 	{
-		INSERT("\t");
+		INSERT_LITERAL("\t");
 	}
 	| SHOW_EOL
 	{
-		INSERT("\n");
+		INSERT_LITERAL("\n");
 	}
 	| SHOW_QUESTION_MARK
 	{
-		INSERT("?");
+		INSERT_LITERAL("?");
 	}
 	| SHOW_EXCLAMATION_MARK
 	{
-		INSERT("!");
+		INSERT_LITERAL("!");
 	}
 	| SHOW_PIPE
 	{
-		INSERT("|");
+		INSERT_LITERAL("|");
 	}
 	| SHOW_OPARENT
 	{
-		INSERT("{");
+		INSERT_LITERAL("{");
 	}
 	| SHOW_CPARENT
 	{
-		INSERT("}");
+		INSERT_LITERAL("}");
 	}
 	| SET_CURSOR_POS
 	{
@@ -1289,11 +1327,13 @@ insert:
 	INSERT_FILE
 	{
 		current = &sub_expr;
+		sub_expr_kind = SUB_EXPR_PATH;
 		clear_buffer();
 	}
 	OPARENT sub_expr CPARENT
 	{
 		current = &main_expr;
+		sub_expr_kind = SUB_EXPR_NONE;
 		if (!dry_run) {
 			quote_fmt_insert_file(sub_expr.buffer);
 		}
@@ -1301,11 +1341,13 @@ insert:
 	| INSERT_PROGRAMOUTPUT
 	{
 		current = &sub_expr;
+		sub_expr_kind = SUB_EXPR_COMMAND;
 		clear_buffer();
 	}
 	OPARENT sub_expr CPARENT
 	{
 		current = &main_expr;
+		sub_expr_kind = SUB_EXPR_NONE;
 		if (!dry_run) {
 			quote_fmt_insert_program_output(sub_expr.buffer);
 		}
@@ -1327,11 +1369,13 @@ attach:
 	ATTACH_FILE
 	{
 		current = &sub_expr;
+		sub_expr_kind = SUB_EXPR_PATH;
 		clear_buffer();
 	}
 	OPARENT sub_expr CPARENT
 	{
 		current = &main_expr;
+		sub_expr_kind = SUB_EXPR_NONE;
 		if (!dry_run) {
 			quote_fmt_attach_file(sub_expr.buffer);
 		}
@@ -1339,11 +1383,13 @@ attach:
 	| ATTACH_PROGRAMOUTPUT
 	{
 		current = &sub_expr;
+		sub_expr_kind = SUB_EXPR_COMMAND;
 		clear_buffer();
 	}
 	OPARENT sub_expr CPARENT
 	{
 		current = &main_expr;
+		sub_expr_kind = SUB_EXPR_NONE;
 		if (!dry_run) {
 			quote_fmt_attach_file_program_output(sub_expr.buffer);
 		}
