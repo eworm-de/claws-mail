@@ -530,9 +530,9 @@ gchar *password_decrypt_gnutls(const gchar *password,
 
 	/* First, let's assume there's just garbage and play it safe
 	 * by looking for a first NULL byte within the decrypted range.
-	 * (We could really use g_strchr_len() here instead, but Glib
-	 * doesn't have that.) */
-	if (!g_strstr_len(buf + blocklen, len - blocklen, "\0")) {
+	 * (Not g_strstr_len() with "\0": that looks for an empty string,
+	 * which it always finds.) */
+	if (memchr(buf + blocklen, '\0', len - blocklen) == NULL) {
 		debug_print("Could not find a NULL byte in the decrypted password.\n");
 		valid_utf8 = FALSE;
 	} else {
