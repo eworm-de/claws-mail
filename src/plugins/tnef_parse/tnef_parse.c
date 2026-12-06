@@ -284,6 +284,11 @@ MimeInfo *tnef_parse_vcard(TNEFStruct *tnef)
 	return sub_info;
 }
 
+/* a TNEF attachment holding TNEF is parsed in turn: bound the nesting
+   (each level keeps its data while the deeper ones are parsed) */
+#define TNEF_MAX_DEPTH 8
+static gint tnef_depth = 0;
+
 static gboolean tnef_parse (MimeParser *parser, MimeInfo *mimeinfo)
 {
 	TNEFStruct *tnef;
@@ -412,8 +417,14 @@ static gboolean tnef_parse (MimeParser *parser, MimeInfo *mimeinfo)
 			memcpy(&signature, tmp_var->data+(is_object ? 16:0), sizeof(DWORD));
 
 			if (TNEFCheckForSignature(signature) == 0) {
-				debug_print("that's TNEF stuff, process it\n");
-				tnef_parse(parser, sub_info);
+				if (tnef_depth < TNEF_MAX_DEPTH) {
+					debug_print("that's TNEF stuff, process it\n");
+					tnef_depth++;
+					tnef_parse(parser, sub_info);
+					tnef_depth--;
+				} else {
+					debug_print("TNEF nested too deep, kept as an attachment\n");
+				}
 			}
 		}
 
