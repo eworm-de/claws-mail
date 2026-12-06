@@ -38,6 +38,10 @@ TEST_PROGS += utils_get_uri_part_test
 utils_get_uri_part_test_SOURCES = utils_get_uri_part_test.c
 utils_get_uri_part_test_LDADD = $(common_ldadd) ../utils.o ../file-utils.o ../codeconv.o ../quoted-printable.o ../unmime.o
 
+TEST_PROGS += utils_mailcap_test
+utils_mailcap_test_SOURCES = utils_mailcap_test.c
+utils_mailcap_test_LDADD = $(common_ldadd) ../utils.o ../file-utils.o ../codeconv.o ../quoted-printable.o ../unmime.o
+
 noinst_PROGRAMS = $(TEST_PROGS)
 
 .PHONY: test

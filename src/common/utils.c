@@ -3875,10 +3875,10 @@ static gchar *mailcap_get_command_in_file(const gchar *path, const gchar *type, 
 		gchar *trimmed = parts[0];
 		while (trimmed[0] == ' ' || trimmed[0] == '\t')
 			trimmed++;
-		while (trimmed[strlen(trimmed)-1] == ' ' || trimmed[strlen(trimmed)-1] == '\t')
+		while (*trimmed && (trimmed[strlen(trimmed)-1] == ' ' || trimmed[strlen(trimmed)-1] == '\t'))
 			trimmed[strlen(trimmed)-1] = '\0';
 
-		if (!strcmp(trimmed, type)) {
+		if (!strcmp(trimmed, type) && parts[1] != NULL) {
 			gboolean needsterminal = FALSE;
 			if (parts[2] && strstr(parts[2], "needsterminal")) {
 				needsterminal = TRUE;
@@ -3890,15 +3890,19 @@ static gchar *mailcap_get_command_in_file(const gchar *path, const gchar *type, 
 					*(strstr(testcmd,";")) = '\0';
 				while (testcmd[0] == ' ' || testcmd[0] == '\t')
 					testcmd++;
-				while (testcmd[strlen(testcmd)-1] == '\n')
+				while (*testcmd && testcmd[strlen(testcmd)-1] == '\n')
 					testcmd[strlen(testcmd)-1] = '\0';
-				while (testcmd[strlen(testcmd)-1] == '\r')
+				while (*testcmd && testcmd[strlen(testcmd)-1] == '\r')
 					testcmd[strlen(testcmd)-1] = '\0';
-				while (testcmd[strlen(testcmd)-1] == ' ' || testcmd[strlen(testcmd)-1] == '\t')
+				while (*testcmd && (testcmd[strlen(testcmd)-1] == ' ' || testcmd[strlen(testcmd)-1] == '\t'))
 					testcmd[strlen(testcmd)-1] = '\0';
 
 				if (strstr(testcmd, "%s")) {
-					gchar *tmp = g_strdup_printf(testcmd, file_to_open);
+					/* substitute %s only: the test command is not a
+					 * format string (mailcap also has %t, %{...}) */
+					gchar **pieces = g_strsplit(testcmd, "%s", -1);
+					gchar *tmp = g_strjoinv(file_to_open, pieces);
+					g_strfreev(pieces);
 					gint res = system(tmp);
 					g_free(tmp);
 					g_free(orig_testcmd);
@@ -3921,11 +3925,11 @@ static gchar *mailcap_get_command_in_file(const gchar *path, const gchar *type, 
 			trimmed = parts[1];
 			while (trimmed[0] == ' ' || trimmed[0] == '\t')
 				trimmed++;
-			while (trimmed[strlen(trimmed)-1] == '\n')
+			while (*trimmed && trimmed[strlen(trimmed)-1] == '\n')
 				trimmed[strlen(trimmed)-1] = '\0';
-			while (trimmed[strlen(trimmed)-1] == '\r')
+			while (*trimmed && trimmed[strlen(trimmed)-1] == '\r')
 				trimmed[strlen(trimmed)-1] = '\0';
-			while (trimmed[strlen(trimmed)-1] == ' ' || trimmed[strlen(trimmed)-1] == '\t')
+			while (*trimmed && (trimmed[strlen(trimmed)-1] == ' ' || trimmed[strlen(trimmed)-1] == '\t'))
 				trimmed[strlen(trimmed)-1] = '\0';
 			result = g_strdup(trimmed);
 			g_strfreev(parts);
