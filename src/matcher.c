@@ -1514,9 +1514,11 @@ static gboolean matcherprop_match_one_header(MatcherProp *matcher,
 		return result;
 	case MATCHCRITERIA_HEADER:
 	case MATCHCRITERIA_NOT_HEADER:
+		/* negative form: MATCH_ALL (see matcherlist_match_headers), a
+		 * line of another header does not match */
 		header = procheader_parse_header(buf);
 		if (!header)
-			return FALSE;
+			return matcher->criteria == MATCHCRITERIA_NOT_HEADER;
 		if (procheader_headername_equal(header->name,
 						matcher->header)) {
 			if (matcher->criteria == MATCHCRITERIA_HEADER)
@@ -1528,6 +1530,8 @@ static gboolean matcherprop_match_one_header(MatcherProp *matcher,
 		}
 		else {
 			procheader_header_free(header);
+			if (matcher->criteria == MATCHCRITERIA_NOT_HEADER)
+				return TRUE;
 		}
 		break;
 	case MATCHCRITERIA_HEADERS_PART:
@@ -1692,6 +1696,7 @@ static gboolean matcherlist_match_headers(MatcherList *matchers, FILE *fp)
 			/* determine the match range (all, any are our concern here) */
 			if (matcher->criteria == MATCHCRITERIA_NOT_HEADERS_PART ||
 			    matcher->criteria == MATCHCRITERIA_NOT_HEADERS_CONT ||
+			    matcher->criteria == MATCHCRITERIA_NOT_HEADER ||
 			    matcher->criteria == MATCHCRITERIA_NOT_HEADER_EXISTS ||
 			    matcher->criteria == MATCHCRITERIA_NOT_MESSAGE) {
 				match = MATCH_ALL;
