@@ -1865,6 +1865,7 @@ static void parse_cmd_opt(int argc, char *argv[])
 				if (p && *p != '\0' && *p != '-') {
 					cmd.subscribe = TRUE;
 					cmd.subscribe_uri = p;
+					i++;
 				} else {
                     parse_cmd_opt_error(_("Missing or empty uri argument for option %s"), argv[i]);
 				}
