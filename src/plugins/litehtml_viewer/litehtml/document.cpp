@@ -390,7 +390,7 @@ int litehtml::document::to_pixels( const css_length& val, int fontSize, int size
 		ret = clamp_to_int(val.val());
 		break;
 	}
-	return ret;
+	return clamp_to_length(ret);
 }
 
 void litehtml::document::cvt_units( css_length& val, int fontSize, int size ) const

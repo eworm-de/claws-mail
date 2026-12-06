@@ -46,6 +46,30 @@ namespace litehtml
 		return (int) val;
 	}
 
+	// largest CSS length, in pixels or in any unit: Firefox's layout limit
+	// (2^30 units of 1/60 px); keeps the layout sums of int pixels from
+	// overflowing
+	const int css_length_max = 17895697;
+
+	// converts a CSS-derived float or double to int within
+	// -css_length_max..css_length_max, NaN giving 0
+	inline int clamp_to_length(double val)
+	{
+		if(val != val)
+		{
+			return 0;
+		}
+		if(val >= (double) css_length_max)
+		{
+			return css_length_max;
+		}
+		if(val <= (double) -css_length_max)
+		{
+			return -css_length_max;
+		}
+		return (int) val;
+	}
+
 	struct margins
 	{
 		int	left;

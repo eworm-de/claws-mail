@@ -30,6 +30,9 @@ namespace litehtml
 		void		fromString(const string& str, const string& predefs = "", int defValue = 0);
 		static css_length from_string(const string& str, const string& predefs = "", int defValue = 0);
 		string		to_string() const;
+	private:
+		// a value within -css_length_max..css_length_max, NaN giving 0
+		static float	clamp_value(float val);
 	};
 
 	using length_vector = std::vector<css_length>;
@@ -46,14 +49,14 @@ namespace litehtml
 
 	inline css_length::css_length(float val, css_units units)
 	{
-		m_value = val;
+		m_value = clamp_value(val);
 		m_units = units;
 		m_is_predefined = false;
 	}
 
 	inline css_length&	css_length::operator=(float val)
 	{
-		m_value = val;
+		m_value = clamp_value(val);
 		m_units = css_units_px;
 		m_is_predefined = false;
 		return *this;
@@ -81,9 +84,26 @@ namespace litehtml
 
 	inline void css_length::set_value(float val, css_units units)
 	{ 
-		m_value			= val; 
+		m_value			= clamp_value(val); 
 		m_is_predefined = false;	
 		m_units			= units;
+	}
+
+	inline float css_length::clamp_value(float val)
+	{
+		if(val != val)
+		{
+			return 0;
+		}
+		if(val > (float) css_length_max)
+		{
+			return (float) css_length_max;
+		}
+		if(val < (float) -css_length_max)
+		{
+			return (float) -css_length_max;
+		}
+		return val;
 	}
 
 	inline float css_length::val() const
@@ -106,7 +126,7 @@ namespace litehtml
 		{
 			if(units() == css_units_percentage)
 			{
-				return clamp_to_int((double) width * (double) m_value / 100.0);
+				return clamp_to_length((double) width * (double) m_value / 100.0);
 			} else
 			{
 				return clamp_to_int(val());

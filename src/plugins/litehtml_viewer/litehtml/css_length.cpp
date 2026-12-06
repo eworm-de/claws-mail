@@ -42,7 +42,7 @@ void litehtml::css_length::fromString( const string& str, const string& predefs,
 		}
 		if(!num.empty())
 		{
-			m_value = t_strtof(num);
+			m_value = clamp_value(t_strtof(num));
 			m_units	= (css_units) value_index(un, css_units_strings, css_units_none);
 		} else
 		{
