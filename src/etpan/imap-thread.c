@@ -3101,9 +3101,18 @@ imap_get_envelopes_list(mailimap * imap, struct mailimap_set * set,
 	}
 	
 	if (fetch_result == NULL || clist_begin(fetch_result) == NULL) {
-		res = MAILIMAP_ERROR_FETCH;
-		debug_print("clist_begin = NULL\n");
-		goto err;
+		/* A UID FETCH of UIDs that no longer exist (or that the server
+		   cannot read) succeeds with no data (RFC 3501 6.4.8): that is
+		   an empty answer, not an error. */
+		debug_print("UID FETCH returned no data\n");
+		if (fetch_result != NULL)
+			mailimap_fetch_list_free(fetch_result);
+		mailimap_fetch_type_free(fetch_type);
+		env_list = carray_new(1);
+		if (env_list == NULL)
+			return MAILIMAP_ERROR_MEMORY;
+		* p_env_list = env_list;
+		return MAILIMAP_NO_ERROR;
 	}
 	
 	r = imap_fetch_result_to_envelop_list(fetch_result, &env_list);
