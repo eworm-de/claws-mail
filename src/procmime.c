@@ -1885,6 +1885,7 @@ static void parse_parameters(const gchar *parameters, GHashTable *table)
 		oldvalue++;
 
 		newvalue = conv_codeset_strdup(oldvalue, charset, CS_UTF_8);
+		conv_strip_bidi_controls(newvalue);
 
 		g_hash_table_remove(table, attribute);
 		g_free(key);

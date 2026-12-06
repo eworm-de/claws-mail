@@ -1624,8 +1624,44 @@ static gboolean conv_is_ja_locale(void)
 	return is_ja_locale != 0;
 }
 
+/* Remove the explicit bidirectional formatting characters LRE, RLE, PDF,
+   LRO, RLO (U+202A..U+202E) and LRI, RLI, FSI, PDI (U+2066..U+2069) from
+   a decoded header, in place. A sender can otherwise use e.g. RLO in a
+   display name or file name to make the rest of the line, including the
+   real address or extension, display reversed. */
+gchar *conv_strip_bidi_controls(gchar *str)
+{
+	guchar *src, *dst;
+
+	if (str == NULL)
+		return NULL;
+
+	for (src = dst = (guchar *)str; *src != '\0'; ) {
+		if (src[0] == 0xe2 &&
+		    ((src[1] == 0x80 && src[2] >= 0xaa && src[2] <= 0xae) ||
+		     (src[1] == 0x81 && src[2] >= 0xa6 && src[2] <= 0xa9))) {
+			src += 3;
+			continue;
+		}
+		*dst++ = *src++;
+	}
+	*dst = '\0';
+
+	return str;
+}
+
+static gchar *conv_unmime_header_real(const gchar *str, const gchar *default_encoding,
+				      gboolean addr_field);
+
 gchar *conv_unmime_header(const gchar *str, const gchar *default_encoding,
 			   gboolean addr_field)
+{
+	return conv_strip_bidi_controls(
+		conv_unmime_header_real(str, default_encoding, addr_field));
+}
+
+static gchar *conv_unmime_header_real(const gchar *str, const gchar *default_encoding,
+				      gboolean addr_field)
 {
 	gchar buf[BUFFSIZE];
 

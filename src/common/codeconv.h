@@ -200,6 +200,7 @@ const gchar *conv_get_outgoing_charset_str	(void);
 
 const gchar *conv_get_current_locale		(void);
 
+gchar *conv_strip_bidi_controls		(gchar		*str);
 gchar *conv_unmime_header		(const gchar	*str,
 					  const gchar	*default_encoding,
 					  gboolean	 addr_field);
