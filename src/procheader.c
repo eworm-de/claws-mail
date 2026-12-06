@@ -134,6 +134,14 @@ static int file_peekchar(FILE *fp)
 	return ungetc(getc(fp), fp);
 }
 
+/* remove trailing CR/LF characters, like strretchomp() */
+static void string_retchomp(GString *str)
+{
+	while (str->len > 0 && (str->str[str->len - 1] == '\n' ||
+				str->str[str->len - 1] == '\r'))
+		g_string_truncate(str, str->len - 1);
+}
+
 static gint generic_get_one_field(gchar **bufptr, void *data,
 			  HeaderEntry *hentry,
 			  getlinefunc getline, peekcharfunc peekchar,
@@ -149,6 +157,7 @@ static gint generic_get_one_field(gchar **bufptr, void *data,
 	HeaderEntry *hp = NULL;
 	size_t len;
 	gchar *buf;
+	GString *str;
 
 	cm_return_val_if_fail(bufptr != NULL, -1);
 
@@ -196,61 +205,39 @@ static gint generic_get_one_field(gchar **bufptr, void *data,
 			return -1;
 		}
 	}
-	/* reduce initial buffer to its useful part */
-	len = strlen(buf)+1;
-	buf = g_realloc(buf, len);
-	if (buf == NULL) {
-		debug_print("generic_get_one_field: reallocation error\n");
-		*bufptr = NULL;
-		return -1;
-	}
-
-	/* unfold line */
+	/* unfold line; a GString keeps this linear in the header length */
+	str = g_string_new(buf);
 	while (1) {
 		nexthead = peekchar(data);
 		/* ([*WSP CRLF] 1*WSP) */
 		if (nexthead == ' ' || nexthead == '\t') {
-			size_t buflen;
-			gchar *tmpbuf;
-			size_t tmplen;
+			gsize buflen;
 
 			gboolean skiptab = (nexthead == '\t');
 			/* trim previous trailing \n if requesting one header or
 			 * unfolding was requested */
 			if ((!hentry && unfold) || (hp && hp->unfold))
-				strretchomp(buf);
+				string_retchomp(str);
 
-			buflen = strlen(buf);
-			
+			buflen = str->len;
+
 			/* read next line */
-			tmpbuf = g_malloc(BUFFSIZE);
-
-			if (getline(tmpbuf, BUFFSIZE, data) == NULL) {
-				g_free(tmpbuf);
+			if (getline(buf, BUFFSIZE, data) == NULL)
 				break;
-			}
-			tmplen = strlen(tmpbuf)+1;
 
-			/* extend initial buffer and concatenate next line */
-			len += tmplen;
-			buf = g_realloc(buf, len);
-			if (buf == NULL) {
-				debug_print("generic_get_one_field: reallocation error\n");
-				g_free(buf);
-				*bufptr = NULL;
-				return -1;
-			}
-			memcpy(buf+buflen, tmpbuf, tmplen);
-			g_free(tmpbuf);
+			/* concatenate next line */
+			g_string_append(str, buf);
 			if (skiptab) { /* replace tab with space */
-				*(buf + buflen) = ' ';
+				str->str[buflen] = ' ';
 			}
 		} else {
 			/* remove trailing new line */
-			strretchomp(buf);
+			string_retchomp(str);
 			break;
 		}
 	}
+	g_free(buf);
+	buf = g_string_free(str, FALSE);
 
 	*bufptr = buf;
 
