@@ -829,8 +829,11 @@ gboolean ssl_certificate_check_chain(gnutls_x509_crt_t *certs, gint chain_len,
 	int ncas = 0;
 	gnutls_x509_crt_t *cas = NULL;
 	gboolean result = FALSE;
-	int i;
-	gint status;
+	int i, vr;
+	guint status = GNUTLS_CERT_INVALID;
+
+	if (certs == NULL || chain_len <= 0)
+		return FALSE;
 
 	if (claws_ssl_get_cert_file()) {
 		FILE *fp = claws_fopen(claws_ssl_get_cert_file(), "rb");
@@ -850,12 +853,16 @@ gboolean ssl_certificate_check_chain(gnutls_x509_crt_t *certs, gint chain_len,
 	}
 
 
-	gnutls_x509_crt_list_verify (certs,
+	vr = gnutls_x509_crt_list_verify (certs,
                              chain_len,
                              cas, ncas,
                              NULL, 0,
                              GNUTLS_VERIFY_ALLOW_X509_V1_CA_CRT,
                              &status);
+	if (vr < 0) {
+		debug_print("chain verification failed: %s\n", gnutls_strerror(vr));
+		status = GNUTLS_CERT_INVALID;
+	}
 
 	result = ssl_certificate_check(certs[0], status, host, port,
 					accept_if_valid);

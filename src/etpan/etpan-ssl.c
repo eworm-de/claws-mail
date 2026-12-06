@@ -94,6 +94,11 @@ gboolean etpan_certificate_check(mailstream *stream, const char *host, gint port
 		return FALSE;
 	}
 	chain_len = carray_count(certs_der);
+	if (chain_len == 0) {
+		g_warning("no cert presented");
+		carray_free(certs_der);
+		return FALSE;
+	}
 
 	certs = malloc(sizeof(gnutls_x509_crt_t) * chain_len);
 	if  (certs == NULL) {
