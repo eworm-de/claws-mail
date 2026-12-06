@@ -607,6 +607,27 @@ static gchar *news_fetch_msg(Folder *folder, FolderItem *item, gint num)
 	return filename;
 }
 
+/* A group name is used as the directory of its articles below the news
+   cache: refuse the names that would leave it (a path separator, or a
+   "." / ".." component). Valid newsgroup names (RFC 5536) hold none of
+   these. */
+static gboolean news_group_name_is_safe(const gchar *name)
+{
+	const gchar *p = name;
+
+	if (name == NULL || *name == '\0')
+		return FALSE;
+	if (strchr(name, G_DIR_SEPARATOR) != NULL || strchr(name, '/') != NULL ||
+	    strchr(name, '\\') != NULL)
+		return FALSE;
+	/* no separator: the whole name is one component */
+	while (*p == '.')
+		p++;
+	if (*p == '\0' && (name[1] == '\0' || name[2] == '\0'))
+		return FALSE;
+	return TRUE;
+}
+
 static NewsGroupInfo *news_group_info_new(const gchar *name,
 					  gint first, gint last, gchar type)
 {
@@ -731,6 +752,11 @@ GSList *news_get_group_list(Folder *folder)
 
 		if (sscanf(p, "%d %d %c", &last_num, &first_num, &type) < 3)
 			continue;
+
+		if (!news_group_name_is_safe(name)) {
+			g_warning("NNTP: ignoring group with unsafe name '%s'", name);
+			continue;
+		}
 
 		ginfo = news_group_info_new(name, first_num, last_num, type);
 
