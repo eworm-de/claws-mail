@@ -478,7 +478,8 @@ static gchar *sc_html_find_tag(SC_HTMLParser *parser, const gchar *tag)
 	while ((cur = strstr(cur, "<")) != NULL) {
 		if (!g_ascii_strncasecmp(cur, tag, len))
 			return cur;
-		cur += 2;
+		/* the '<' may be the last character */
+		cur++;
 	}
 	return NULL;
 }
