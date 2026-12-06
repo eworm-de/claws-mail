@@ -219,7 +219,8 @@ static Compose *compose_generic_new			(PrefsAccount	*account,
 						 const gchar	*to,
 						 FolderItem	*item,
 						 GList		*attach_files,
-						 GList          *listAddress );
+						 GList          *listAddress,
+						 gboolean	 mailto_files);
 
 static Compose *compose_create			(PrefsAccount	*account,
 						 FolderItem		 *item,
@@ -255,7 +256,8 @@ static void compose_destroy			(Compose	*compose);
 
 static MailField compose_entries_set		(Compose	*compose,
 						 const gchar	*mailto,
-						 ComposeEntryType to_type);
+						 ComposeEntryType to_type,
+						 gboolean	 mailto_files);
 static gint compose_parse_header		(Compose	*compose,
 						 MsgInfo	*msginfo);
 static gint compose_parse_manual_headers	(Compose	*compose,
@@ -902,17 +904,23 @@ static void compose_create_tags(GtkTextView *text, Compose *compose)
 Compose *compose_new(PrefsAccount *account, const gchar *mailto,
 		     GList *attach_files)
 {
-	return compose_generic_new(account, mailto, NULL, attach_files, NULL);
+	return compose_generic_new(account, mailto, NULL, attach_files, NULL, FALSE);
+}
+
+Compose *compose_new_with_mailto_files(PrefsAccount *account, const gchar *mailto,
+		     GList *attach_files)
+{
+	return compose_generic_new(account, mailto, NULL, attach_files, NULL, TRUE);
 }
 
 Compose *compose_new_with_folderitem(PrefsAccount *account, FolderItem *item, const gchar *mailto)
 {
-	return compose_generic_new(account, mailto, item, NULL, NULL);
+	return compose_generic_new(account, mailto, item, NULL, NULL, FALSE);
 }
 
 Compose *compose_new_with_list( PrefsAccount *account, GList *listAddress )
 {
-	return compose_generic_new( account, NULL, NULL, NULL, listAddress );
+	return compose_generic_new( account, NULL, NULL, NULL, listAddress, FALSE );
 }
 
 #define SCROLL_TO_CURSOR(compose) {				\
@@ -960,7 +968,8 @@ static gchar *compose_get_save_to(Compose *compose)
 }
 
 Compose *compose_generic_new(PrefsAccount *account, const gchar *mailto, FolderItem *item,
-			     GList *attach_files, GList *listAddress )
+			     GList *attach_files, GList *listAddress,
+			     gboolean mailto_files)
 {
 	Compose *compose;
 	GtkTextView *textview;
@@ -1069,7 +1078,8 @@ Compose *compose_generic_new(PrefsAccount *account, const gchar *mailto, FolderI
 
 	if (account->protocol != A_NNTP) {
 		if (mailto && *mailto != '\0') {
-			mfield = compose_entries_set(compose, mailto, COMPOSE_TO);
+			mfield = compose_entries_set(compose, mailto, COMPOSE_TO,
+						     mailto_files);
 
 		} else {
 			compose_set_folder_prefs(compose, item, TRUE);
@@ -1080,9 +1090,11 @@ Compose *compose_generic_new(PrefsAccount *account, const gchar *mailto, FolderI
 	} else {
 		if (mailto && *mailto != '\0') {
 			if (!strchr(mailto, '@'))
-				mfield = compose_entries_set(compose, mailto, COMPOSE_NEWSGROUPS);
+				mfield = compose_entries_set(compose, mailto, COMPOSE_NEWSGROUPS,
+							     mailto_files);
 			else
-				mfield = compose_entries_set(compose, mailto, COMPOSE_TO);
+				mfield = compose_entries_set(compose, mailto, COMPOSE_TO,
+							     mailto_files);
 		} else if (item && FOLDER_CLASS(item->folder) == news_get_class()) {
 			compose_entry_append(compose, item->path, COMPOSE_NEWSGROUPS, PREF_FOLDER);
 			mfield = TO_FIELD_PRESENT;
@@ -2791,7 +2803,8 @@ void compose_toolbar_cb(gint action, gpointer data)
 	}
 }
 
-static MailField compose_entries_set(Compose *compose, const gchar *mailto, ComposeEntryType to_type)
+static MailField compose_entries_set(Compose *compose, const gchar *mailto, ComposeEntryType to_type,
+				     gboolean mailto_files)
 {
 	gchar *to = NULL;
 	gchar *cc = NULL;
@@ -2805,7 +2818,8 @@ static MailField compose_entries_set(Compose *compose, const gchar *mailto, Comp
 	MailField mfield = NO_FIELD_PRESENT;
 
 	/* get mailto parts but skip from */
-	scan_mailto_url(mailto, NULL, &to, &cc, &bcc, &subject, &body, &attach, &inreplyto);
+	scan_mailto_url_full(mailto, NULL, &to, &cc, &bcc, &subject, &body, &attach,
+			     &inreplyto, mailto_files);
 
 	if (to) {
 		compose_entry_append(compose, to, to_type, PREF_MAILTO);

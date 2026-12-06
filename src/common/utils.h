@@ -394,6 +394,16 @@ gint scan_mailto_url			(const gchar	*mailto,
 					 gchar	       **body,
 					 gchar	       ***attach,
 					 gchar	       **inreplyto);
+gint scan_mailto_url_full		(const gchar	*mailto,
+					 gchar	       **from,
+					 gchar	       **to,
+					 gchar	       **cc,
+					 gchar	       **bcc,
+					 gchar	       **subject,
+					 gchar	       **body,
+					 gchar	       ***attach,
+					 gchar	       **inreplyto,
+					 gboolean	 allow_local_files);
 
 /* return static strings */
 const gchar *get_home_dir		(void);

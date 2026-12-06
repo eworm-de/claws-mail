@@ -300,6 +300,13 @@ Compose *compose_new_with_folderitem	(PrefsAccount	*account,
 					 FolderItem	*item,
 					 const gchar	*mailto);
 
+/* Like compose_new(), but also honours the "attach" and "insert" fields
+   of mailto, which read local files: only for mailto: URLs that come from
+   the user (command line), never from message content. */
+Compose *compose_new_with_mailto_files	(PrefsAccount	*account,
+				 	 const gchar	*mailto,
+				 	 GList		*attach_files);
+
 Compose *compose_new_with_list		(PrefsAccount	*account,
 					 GList          *listAddress);
 

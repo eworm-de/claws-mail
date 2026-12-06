@@ -1400,6 +1400,17 @@ static gchar *decode_uri_gdup(const gchar *encoded_uri)
 gint scan_mailto_url(const gchar *mailto, gchar **from, gchar **to, gchar **cc, gchar **bcc,
 		     gchar **subject, gchar **body, gchar ***attach, gchar **inreplyto)
 {
+	return scan_mailto_url_full(mailto, from, to, cc, bcc, subject, body,
+				    attach, inreplyto, TRUE);
+}
+
+/* allow_local_files: honour the "insert" and "attach" fields, which read
+   local files. Only pass TRUE for mailto: URLs given by the user (on the
+   command line), never for ones taken from message content. */
+gint scan_mailto_url_full(const gchar *mailto, gchar **from, gchar **to, gchar **cc, gchar **bcc,
+		     gchar **subject, gchar **body, gchar ***attach, gchar **inreplyto,
+		     gboolean allow_local_files)
+{
 	gchar *tmp_mailto;
 	gchar *p;
 	const gchar *forbidden_uris[] = { ".gnupg/",
@@ -1481,6 +1492,10 @@ gint scan_mailto_url(const gchar *mailto, gchar **from, gchar **to, gchar **cc, 
 			*subject = decode_uri_gdup(value);
 		} else if (body && !*body && !g_ascii_strcasecmp(field, "body")) {
 			*body = decode_uri_gdup(value);
+		} else if (!allow_local_files &&
+			   (!g_ascii_strcasecmp(field, "insert") ||
+			    !g_ascii_strcasecmp(field, "attach"))) {
+			g_warning("ignoring '%s' in mailto: URL from untrusted source", field);
 		} else if (body && !*body && !g_ascii_strcasecmp(field, "insert")) {
 			int i = 0;
 			gchar *tmp = decode_uri_gdup(value);

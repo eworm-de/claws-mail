@@ -2878,7 +2878,7 @@ static void open_compose_new(const gchar *address, GList *attach_files)
 		g_strstrip(addr);
 	}
 
-	compose_new(NULL, addr, attach_files);
+	compose_new_with_mailto_files(NULL, addr, attach_files);
 }
 
 static void send_queue(void)
