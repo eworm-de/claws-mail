@@ -1778,7 +1778,8 @@ static void parse_parameters(const gchar *parameters, GHashTable *table)
 				else {
 					guchar dstvalue;
 
-					if (!get_hex_value(&dstvalue, srcpos[1], srcpos[2]))
+					if (endpos - srcpos < 3 ||
+					    !get_hex_value(&dstvalue, srcpos[1], srcpos[2]))
 						*dstpos = '?';
 					else
 						*dstpos = dstvalue;
