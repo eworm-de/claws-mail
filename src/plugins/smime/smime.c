@@ -465,9 +465,9 @@ static gint check_pkcs7_mime_sig(MimeInfo *mimeinfo,
 	if (task_result->newinfo) {
 		if (parent->type == MIMETYPE_MESSAGE && !strcmp(parent->subtype, "rfc822")) {
 			if (parent->content == MIMECONTENT_MEM) {
-				gint newlen = (gint)(strstr(parent->data.mem, "\n\n") - parent->data.mem);
-				if (newlen > 0)
-				parent->length = newlen;
+				const gchar *hdr_end = strstr(parent->data.mem, "\n\n");
+				if (hdr_end != NULL && hdr_end > parent->data.mem)
+					parent->length = hdr_end - parent->data.mem;
 			}
 		}
 
