@@ -305,6 +305,14 @@ void container_linux::load_image( const char* src, const char* baseurl, bool red
 				unlock_images_cache();
 				return;
 			}
+			/* remote content is http(s): never a local file (file:,
+			   a path, a device such as /dev/zero) nor another scheme */
+			if (g_ascii_strncasecmp(url.c_str(), "http://", 7) &&
+			    g_ascii_strncasecmp(url.c_str(), "https://", 8)) {
+				debug_print("not loading image '%s': not an http(s) URL\n", url.c_str());
+				unlock_images_cache();
+				return;
+			}
 
 			request = true;
 			m_images.insert(std::make_pair(url, std::make_pair((GdkPixbuf *)NULL, last)));
