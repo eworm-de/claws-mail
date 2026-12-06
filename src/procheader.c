@@ -602,6 +602,7 @@ static MsgInfo *parse_stream(void *data, gboolean isstring, MsgFlags flags,
 	HeaderEntry *hentry;
 	gint hnum;
 	void *orig_data = data;
+	GString *to_str = NULL, *cc_str = NULL, *newsgroups_str = NULL;
 
 	get_one_field_func get_one_field =
 		isstring ? (get_one_field_func)string_get_one_field
@@ -692,35 +693,32 @@ static MsgInfo *parse_stream(void *data, gboolean isstring, MsgFlags flags,
 		case H_TO:
 			tmp = conv_unmime_header(hp, NULL, TRUE);
 			remove_return(tmp);
-			if (msginfo->to) {
-				p = msginfo->to;
-				msginfo->to =
-					g_strconcat(p, ", ", tmp, NULL);
-				g_free(p);
-			} else
-				msginfo->to = g_strdup(tmp);
+			/* appending to a GString keeps many headers linear */
+			if (to_str)
+				g_string_append(to_str, ", ");
+			else
+				to_str = g_string_new(NULL);
+			g_string_append(to_str, tmp);
                         g_free(tmp);                                
 			break;
 		case H_CC:
 			tmp = conv_unmime_header(hp, NULL, TRUE);
 			remove_return(tmp);
-			if (msginfo->cc) {
-				p = msginfo->cc;
-				msginfo->cc =
-					g_strconcat(p, ", ", tmp, NULL);
-				g_free(p);
-			} else
-				msginfo->cc = g_strdup(tmp);
+			/* appending to a GString keeps many headers linear */
+			if (cc_str)
+				g_string_append(cc_str, ", ");
+			else
+				cc_str = g_string_new(NULL);
+			g_string_append(cc_str, tmp);
                         g_free(tmp);                                
 			break;
 		case H_NEWSGROUPS:
-			if (msginfo->newsgroups) {
-				p = msginfo->newsgroups;
-				msginfo->newsgroups =
-					g_strconcat(p, ",", hp, NULL);
-				g_free(p);
-			} else
-				msginfo->newsgroups = g_strdup(hp);
+			/* appending to a GString keeps many headers linear */
+			if (newsgroups_str)
+				g_string_append(newsgroups_str, ",");
+			else
+				newsgroups_str = g_string_new(NULL);
+			g_string_append(newsgroups_str, hp);
 			break;
 		case H_SUBJECT:
 			if (msginfo->subject) break;
@@ -861,6 +859,13 @@ static MsgInfo *parse_stream(void *data, gboolean isstring, MsgFlags flags,
 		g_free(buf);
 		buf = NULL;
 	}
+
+	if (to_str)
+		msginfo->to = g_string_free(to_str, FALSE);
+	if (cc_str)
+		msginfo->cc = g_string_free(cc_str, FALSE);
+	if (newsgroups_str)
+		msginfo->newsgroups = g_string_free(newsgroups_str, FALSE);
 
 	if (!msginfo->inreplyto && msginfo->references)
 		msginfo->inreplyto =
