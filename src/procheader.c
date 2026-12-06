@@ -972,9 +972,11 @@ static gint procheader_scan_date_string(const gchar *o_str,
 	if (o_str == NULL)
 		return -1;
 
-	gchar str[strlen(o_str)+1];
+	/* A valid date is far shorter than this; don't size a stack buffer
+	 * after a header of arbitrary length. */
+	gchar str[1024];
 
-	strcpy(str, o_str);
+	strncpy2(str, o_str, sizeof(str));
 	if (strchr(str, '(') != NULL)
 		procheader_remove_comment_in_date_string(str);
 
