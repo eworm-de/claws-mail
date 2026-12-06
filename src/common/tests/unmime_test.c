@@ -42,6 +42,20 @@ struct td td_rfc2047_space7 = {
 	"(=?ISO-8859-1?Q?a?= =?ISO-8859-2?Q?_b?=)",
 	"(a b)"
 };
+/* address fields: a decoded comma is quoted, unless the encoded word is
+   already inside a quoted string */
+struct td td_addr_quote1 = {
+	"=?ISO-8859-1?Q?a,b?= <x@example.org>",
+	"\"a,b\" <x@example.org>"
+};
+struct td td_addr_quote2 = {
+	"\"x =?ISO-8859-1?Q?a,b?=\" <x@example.org>",
+	"\"x a,b\" <x@example.org>"
+};
+struct td td_addr_quote3 = {
+	"\"q\" =?ISO-8859-1?Q?a,b?= <x@example.org>",
+	"\"q\" \"a,b\" <x@example.org>"
+};
 
 static void
 test_unmime_header_null()
@@ -67,6 +81,16 @@ test_unmime_header(gconstpointer user_data)
 {
 	struct td *data = (struct td *)user_data;
 	gchar *out = unmime_header(data->input, FALSE);
+
+	g_assert_nonnull(out);
+	g_assert_cmpstr(out, ==, data->expected_output);
+}
+
+static void
+test_unmime_header_addr(gconstpointer user_data)
+{
+	struct td *data = (struct td *)user_data;
+	gchar *out = unmime_header(data->input, TRUE);
 
 	g_assert_nonnull(out);
 	g_assert_cmpstr(out, ==, data->expected_output);
@@ -101,6 +125,16 @@ main(int argc, char *argv[])
 	g_test_add_data_func("/common/unmime/rfc2047_space7",
 			&td_rfc2047_space7,
 			test_unmime_header);
+
+	g_test_add_data_func("/common/unmime/addr_quote1",
+			&td_addr_quote1,
+			test_unmime_header_addr);
+	g_test_add_data_func("/common/unmime/addr_quote2",
+			&td_addr_quote2,
+			test_unmime_header_addr);
+	g_test_add_data_func("/common/unmime/addr_quote3",
+			&td_addr_quote3,
+			test_unmime_header_addr);
 
 	return g_test_run();
 }

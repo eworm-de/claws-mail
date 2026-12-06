@@ -63,15 +63,14 @@ gchar *unmime_header(const gchar *encoded_str, gboolean addr_field)
 			break;
 		}
 		
+		/* Count the quotes before the encoded word; search only up
+		 * to it, so that a header made of many encoded words isn't
+		 * scanned to its end for each of them. */
 		quote_p = p;
-		while ((quote_p = strchr(quote_p, '"')) != NULL) {
-			if (quote_p && quote_p < eword_begin_p) {
-				/* Found a quote before the encoded word. */
-				in_quote = !in_quote;
-				quote_p++;
-			}
-			if (quote_p >= eword_begin_p)
-				break;
+		while ((quote_p = memchr(quote_p, '"',
+					 eword_begin_p - quote_p)) != NULL) {
+			in_quote = !in_quote;
+			quote_p++;
 		}
 
 		encoding_begin_p = strchr(eword_begin_p + 2, '?');
