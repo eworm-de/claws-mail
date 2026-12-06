@@ -166,15 +166,16 @@ static void bsfilter_do_filter(BsFilterData *data)
 
 	if (file) {
 #ifndef G_OS_WIN32
-		gchar *classify = g_strconcat((config.bspath && *config.bspath) ? config.bspath:"bsfilter",
-			" --homedir '",get_rc_dir(),"' '", file, "'", NULL);
+		const gchar *classify = (config.bspath && *config.bspath) ? config.bspath:"bsfilter";
 #else
-		gchar *classify = g_strconcat((config.bspath && *config.bspath) ? config.bspath:"bsfilterw.exe",
-			" --homedir '",get_rc_dir(),"' '", file, "'", NULL);
+		const gchar *classify = (config.bspath && *config.bspath) ? config.bspath:"bsfilterw.exe";
 #endif
-		status = execute_command_line(classify, FALSE,
+		/* the file name is passed as one argument: it holds folder
+		   names, which may contain quotes */
+		const gchar *args[] = { "--homedir", get_rc_dir(), file, NULL };
+
+		status = execute_command_line_with_args(classify, args, FALSE,
 				claws_get_startup_dir());
-		g_free(classify);
 	}
 
 	if (config.whitelist_ab)
@@ -474,15 +475,18 @@ int bsfilter_learn(MsgInfo *msginfo, GSList *msglist, gboolean spam)
 		} else {
 			if (message_callback != NULL)
 				message_callback(_("Bsfilter: learning from message..."), 0, 0, FALSE);
+			const gchar *args[] = { "--homedir", get_rc_dir(),
+				spam ? "-su" : "-cu", file, NULL };
+
 			if (spam)
 				/* learn as spam */
 				cmd = g_strdup_printf("%s --homedir '%s' -su '%s'", bs_exec, get_rc_dir(), file);
-			else 
+			else
 				/* learn as ham */
 				cmd = g_strdup_printf("%s --homedir '%s' -cu '%s'", bs_exec, get_rc_dir(), file);
-				
+
 			debug_print("%s\n", cmd);
-			if ((status = execute_command_line(cmd, FALSE,
+			if ((status = execute_command_line_with_args(bs_exec, args, FALSE,
 							claws_get_startup_dir())) != 0)
 				log_error(LOG_PROTOCOL, _("Learning failed; `%s` returned with status %d."),
 						cmd, status);

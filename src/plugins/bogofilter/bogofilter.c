@@ -722,6 +722,7 @@ int bogofilter_learn(MsgInfo *msginfo, GSList *msglist, gboolean spam)
 {
 	gchar *cmd = NULL;
 	gchar *file = NULL;
+	const gchar *args[4];
 	const gchar *bogo_exec = (config.bogopath && *config.bogopath) ? config.bogopath:"bogofilter";
 	gint status = 0;
 
@@ -739,16 +740,22 @@ int bogofilter_learn(MsgInfo *msginfo, GSList *msglist, gboolean spam)
 				message_callback(_("Bogofilter: learning from message..."), 0, 0, FALSE);
 			if (spam)
 				/* learn as spam */
-				cmd = g_strdup_printf("%s -s -I '%s'", bogo_exec, file);
+				args[0] = "-s";
 			else if (MSG_IS_SPAM(msginfo->flags))
 				/* correct bogofilter, this wasn't spam */
-				cmd = g_strdup_printf("%s -Sn -I '%s'", bogo_exec, file);
-			else 
+				args[0] = "-Sn";
+			else
 				/* learn as ham */
-				cmd = g_strdup_printf("%s -n -I '%s'", bogo_exec, file);
-				
+				args[0] = "-n";
+			/* the file name is passed as one argument: it holds folder
+			   names, which may contain quotes */
+			args[1] = "-I";
+			args[2] = file;
+			args[3] = NULL;
+			cmd = g_strdup_printf("%s %s -I '%s'", bogo_exec, args[0], file);
+
 			debug_print("%s\n", cmd);
-			if ((status = execute_command_line(cmd, FALSE, NULL)) != 0)
+			if ((status = execute_command_line_with_args(bogo_exec, args, FALSE, NULL)) != 0)
 				log_error(LOG_PROTOCOL, _("Learning failed; `%s` returned with status %d."),
 						cmd, status);
 			g_free(cmd);
@@ -786,16 +793,20 @@ int bogofilter_learn(MsgInfo *msginfo, GSList *msglist, gboolean spam)
 
 				if (spam)
 					/* learn as spam */
-					cmd = g_strdup_printf("%s -s -I '%s'", bogo_exec, file);
+					args[0] = "-s";
 				else if (MSG_IS_SPAM(info->flags))
 					/* correct bogofilter, this wasn't spam */
-					cmd = g_strdup_printf("%s -Sn -I '%s'", bogo_exec, file);
-				else 
+					args[0] = "-Sn";
+				else
 					/* learn as ham */
-					cmd = g_strdup_printf("%s -n -I '%s'", bogo_exec, file);
-				
+					args[0] = "-n";
+				args[1] = "-I";
+				args[2] = file;
+				args[3] = NULL;
+				cmd = g_strdup_printf("%s %s -I '%s'", bogo_exec, args[0], file);
+
 				debug_print("%s\n", cmd);
-				if ((status = execute_command_line(cmd, FALSE, NULL)) != 0)
+				if ((status = execute_command_line_with_args(bogo_exec, args, FALSE, NULL)) != 0)
 					log_error(LOG_PROTOCOL, _("Learning failed; `%s` returned with status %d."),
 							cmd, status);
 

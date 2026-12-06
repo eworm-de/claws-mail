@@ -462,6 +462,10 @@ char *fgets_crlf(char *buf, int size, FILE *stream);
 gint execute_command_line	(const gchar	*cmdline,
 				 gboolean	 async,
 				 const gchar	*working_directory);
+gint execute_command_line_with_args	(const gchar	*cmdline,
+					 const gchar	**args,
+					 gboolean	 async,
+					 const gchar	*working_directory);
 gchar *get_command_output	(const gchar	*cmdline);
 FILE *get_command_output_stream	(const gchar	*cmdline);
 

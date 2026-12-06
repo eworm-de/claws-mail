@@ -2620,6 +2620,43 @@ gint execute_command_line(const gchar *cmdline, gboolean async,
 	return ret;
 }
 
+/* like execute_command_line(), with arguments appended as they are:
+   each element of the NULL-terminated args becomes one argument, whatever
+   it holds (quotes, spaces), unlike a value quoted inside cmdline */
+gint execute_command_line_with_args(const gchar *cmdline, const gchar **args,
+		gboolean async, const gchar *working_directory)
+{
+	gchar **cmd_argv, **argv;
+	guint n_cmd, n_args = 0, i;
+	gint ret;
+
+	cm_return_val_if_fail(cmdline != NULL, -1);
+
+	debug_print("execute_command_line_with_args(): executing: %s ...\n", cmdline);
+
+	cmd_argv = strsplit_with_quote(cmdline, " ", 0);
+	n_cmd = g_strv_length(cmd_argv);
+	while (args != NULL && args[n_args] != NULL)
+		n_args++;
+
+	argv = g_new(gchar *, n_cmd + n_args + 1);
+	for (i = 0; i < n_cmd; i++)
+		argv[i] = cmd_argv[i];
+	for (i = 0; i < n_args; i++)
+		argv[n_cmd + i] = (gchar *)args[i];
+	argv[n_cmd + n_args] = NULL;
+
+	if (async)
+		ret = execute_async(argv, working_directory);
+	else
+		ret = execute_sync(argv, working_directory);
+
+	g_free(argv);
+	g_strfreev(cmd_argv);
+
+	return ret;
+}
+
 gchar *get_command_output(const gchar *cmdline)
 {
 	gchar *child_stdout;
