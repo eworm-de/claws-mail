@@ -2678,11 +2678,21 @@ FILE *get_command_output_stream(const char* cmdline)
 }
 
 #ifndef G_OS_WIN32
-static gint is_unchanged_uri_char(char c)
+/* The browser command line is split into arguments by
+ * execute_command_line() at spaces outside of quotes, so the URI must
+ * not contain anything that could end the argument it is substituted
+ * into: whitespace and control characters, quotes and backslashes are
+ * percent-encoded, like the parentheses always were. */
+static gint is_unchanged_uri_char(guchar c)
 {
+	if (c <= 0x20 || c == 0x7f)
+		return 0;
 	switch (c) {
 		case '(':
 		case ')':
+		case '\'':
+		case '"':
+		case '\\':
 			return 0;
 		default:
 			return 1;
@@ -2696,7 +2706,7 @@ static void encode_uri(gchar *encoded_uri, gint bufsize, const gchar *uri)
 
 	k = 0;
 	for(i = 0; i < strlen(uri) ; i++) {
-		if (is_unchanged_uri_char(uri[i])) {
+		if (is_unchanged_uri_char((guchar)uri[i])) {
 			if (k + 2 >= bufsize)
 				break;
 			encoded_uri[k++] = uri[i];
@@ -2707,8 +2717,8 @@ static void encode_uri(gchar *encoded_uri, gint bufsize, const gchar *uri)
 			if (k + 4 >= bufsize)
 				break;
 			encoded_uri[k++] = '%';
-			encoded_uri[k++] = hexa[uri[i] / 16];
-			encoded_uri[k++] = hexa[uri[i] % 16];
+			encoded_uri[k++] = hexa[(guchar)uri[i] / 16];
+			encoded_uri[k++] = hexa[(guchar)uri[i] % 16];
 		}
 	}
 	encoded_uri[k] = 0;
@@ -2723,6 +2733,15 @@ gint open_uri(const gchar *uri, const gchar *cmdline)
 	const gchar *p;
 	gchar encoded_uri[BUFFSIZE];
 	cm_return_val_if_fail(uri != NULL, -1);
+
+	/* skip leading whitespace, and never hand the browser something
+	 * it would parse as a command-line option */
+	while (g_ascii_isspace(*uri))
+		uri++;
+	if (*uri == '-') {
+		g_warning("refusing to open URI starting with '-': %s", uri);
+		return -1;
+	}
 
 	/* an option to choose whether to use encode_uri or not ? */
 	encode_uri(encoded_uri, BUFFSIZE, uri);
