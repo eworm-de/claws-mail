@@ -2474,7 +2474,8 @@ gchar *matching_build_command(const gchar *cmd, MsgInfo *info)
 
 	size = STRLEN_ZERO(cmd) + 1;
 	while (*s != '\0') {
-		if (*s == '%') {
+		/* a '%' ending the command is copied as is */
+		if (*s == '%' && s[1] != '\0') {
 			s++;
 			switch (*s) {
 			case '%':
@@ -2531,7 +2532,8 @@ gchar *matching_build_command(const gchar *cmd, MsgInfo *info)
 	p = processed_cmd;
 
 	while (*s != '\0') {
-		if (*s == '%') {
+		/* a '%' ending the command is copied as is */
+		if (*s == '%' && s[1] != '\0') {
 			s++;
 			switch (*s) {
 			case '%':
