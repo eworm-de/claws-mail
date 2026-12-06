@@ -463,12 +463,16 @@ static gint conv_jistoutf8(gchar *outbuf, gint outlen, const gchar *inbuf)
 	cm_return_val_if_fail(inbuf != NULL, 0);
 	cm_return_val_if_fail(outbuf != NULL, 0);
 
-	Xalloca(eucstr, outlen, return -1);
+	/* not alloca: outlen grows with the input, and on failure the
+	 * caller would use outbuf uninitialised */
+	eucstr = g_malloc(outlen);
 
-	if (conv_jistoeuc(eucstr, outlen, inbuf) <0)
+	if (conv_jistoeuc(eucstr, outlen, inbuf) < 0 ||
+	    conv_euctoutf8(outbuf, outlen, eucstr) < 0) {
+		g_free(eucstr);
 		return -1;
-	if (conv_euctoutf8(outbuf, outlen, eucstr) < 0)
-		return -1;
+	}
+	g_free(eucstr);
 	return 0;
 }
 
@@ -599,12 +603,16 @@ static gint conv_utf8tojis(gchar *outbuf, gint outlen, const gchar *inbuf)
 	cm_return_val_if_fail(inbuf != NULL, 0);
 	cm_return_val_if_fail(outbuf != NULL, 0);
 
-	Xalloca(eucstr, outlen, return -1);
+	/* not alloca: outlen grows with the input, and on failure the
+	 * caller would use outbuf uninitialised */
+	eucstr = g_malloc(outlen);
 
-	if (conv_utf8toeuc(eucstr, outlen, inbuf) < 0)
+	if (conv_utf8toeuc(eucstr, outlen, inbuf) < 0 ||
+	    conv_euctojis(outbuf, outlen, eucstr) < 0) {
+		g_free(eucstr);
 		return -1;
-	if (conv_euctojis(outbuf, outlen, eucstr) < 0)
-		return -1;
+	}
+	g_free(eucstr);
 		
 	return 0;
 }
@@ -866,6 +874,7 @@ gchar *conv_codeset_strdup(const gchar *inbuf,
 	if (conv_func != conv_noconv) {
 		len = (strlen(inbuf) + 1) * 3;
 		buf = g_malloc(len);
+		*buf = '\0';
 
 		if (conv_func(buf, len, inbuf) == 0 || !codeconv_strict_mode)
 			return g_realloc(buf, strlen(buf) + 1);
