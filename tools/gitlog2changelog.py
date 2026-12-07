@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright 2008 Marcus D. Hanwell <marcus@cryos.org>
-# Adapted for Claws Mail - Copyright 2013 Colin Leroy <colin@colino.net>
+# Adapted for Claws Mail - Copyright 2013-2026 the Claws Mail team and Colin Leroy <colin@colino.net>
 # Distributed under the terms of the GNU General Public License v2 or later
 
 import string, re, os, sys
@@ -56,14 +56,14 @@ for line in fin:
         continue
     # Match the author line and extract the part we want
     elif re.match('^Author:', line):
-        authorList = re.split(': ', line, 1)
-        author = re.split('<', authorList[1], 1)[0]
+        authorList = re.split(': ', line, maxsplit=1)
+        author = re.split('<', authorList[1], maxsplit=1)[0]
         author = "[" + author[0:len(author)-1]+"]"
         authorFound = True
         continue
     # Match the date line
     elif re.match('^Date:', line):
-        dateList = re.split(':   ', line, 1)
+        dateList = re.split(':   ', line, maxsplit=1)
         date = dateList[1]
         date = date[0:len(date)-1]
         dateFound = True
@@ -95,7 +95,7 @@ for line in fin:
         continue
     # Collect the files for this commit. FIXME: Still need to add +/- to files
     elif authorFound & dateFound & messageFound:
-        fileList = re.split(' \| ', line, 2)
+        fileList = re.split(' | ', line, maxsplit=2)
         if len(fileList) > 1:
             if len(files) > 0:
                 files = files + "\n\t* " + fileList[0].strip()
