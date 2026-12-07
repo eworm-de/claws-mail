@@ -49,7 +49,7 @@ for line in fin:
         message = ""
         filesFound = False
         files = ""
-        commitCmd = os.popen("git describe "+re.split(' ', line, 1)[1])
+        commitCmd = os.popen("git describe "+re.split(' ', line, maxsplit=1)[1])
         commit = commitCmd.read()
         commitCmd.close()
         commit = commit[0:len(commit)-1]
