@@ -76,6 +76,10 @@ my %lang = (
 		'out' => 1, 'name' => 'Japanese',
 		'last' => 'UTUMI Hirosi <utuhiro78@yahoo.co.jp>',
 	},
+	'ka.po' => {
+		'out' => 1, 'name' => 'Georgian',
+		'last' => 'Ekaterine Papava <papava.e@gtu.ge>',
+	},
 	'lt.po' => {
 		'out' => 0, 'name' => 'Lithuanian',
 		'last' => 'Mindaugas Baranauskas <embar@super.lt>',
