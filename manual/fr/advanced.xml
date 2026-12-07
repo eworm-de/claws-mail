@@ -1229,8 +1229,11 @@
 			message, parties HTML et menu «&nbsp;La liste de diffusion&nbsp;»). Ces champs joignent
 			ou insèrent des fichiers locaux dans le nouveau message&nbsp;; un
 			expéditeur pourrait s'en servir pour se faire renvoyer vos fichiers.
-			Ils sont donc ignorés par défaut. Les URL mailto: données en ligne
-			de commande ne sont pas concernées.
+			Ils sont donc ignorés par défaut. Pour les URL mailto: données en
+			ligne de commande (<option>--compose</option>,
+			<option>--compose-from-file</option>), Claws Mail affiche la liste
+			des fichiers et demande avant de les utiliser&nbsp;; avec 1, ils sont
+			utilisés sans confirmation.
 		  </para>
         </listitem>
       </varlistentry>

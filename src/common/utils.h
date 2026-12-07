@@ -403,7 +403,8 @@ gint scan_mailto_url_full		(const gchar	*mailto,
 					 gchar	       **body,
 					 gchar	       ***attach,
 					 gchar	       **inreplyto,
-					 gboolean	 allow_local_files);
+					 gboolean	 allow_local_files,
+					 gchar	       **insert_file);
 
 /* return static strings */
 const gchar *get_home_dir		(void);

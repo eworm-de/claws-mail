@@ -1101,8 +1101,10 @@
     messages (in the message body, in HTML parts and in the Mailing-List
     menu) when set to '1'. These fields attach or insert local files into
     the new message, so a sender could use them to get your files sent
-    back; they are therefore ignored by default ('0'). mailto: URLs given
-    on the command line are not affected.
+    back; they are therefore ignored by default ('0'). For mailto: URLs
+    given on the command line (<option>--compose</option>,
+    <option>--compose-from-file</option>), Claws Mail lists the files and
+    asks before using them; with '1' they are used without asking.
 	  </para>
 	</listitem>
       </varlistentry>

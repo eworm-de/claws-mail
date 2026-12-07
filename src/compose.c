@@ -220,7 +220,7 @@ static Compose *compose_generic_new			(PrefsAccount	*account,
 						 FolderItem	*item,
 						 GList		*attach_files,
 						 GList          *listAddress,
-						 gboolean	 mailto_files);
+						 ComposeMailtoFiles mailto_files);
 
 static Compose *compose_create			(PrefsAccount	*account,
 						 FolderItem		 *item,
@@ -257,7 +257,7 @@ static void compose_destroy			(Compose	*compose);
 static MailField compose_entries_set		(Compose	*compose,
 						 const gchar	*mailto,
 						 ComposeEntryType to_type,
-						 gboolean	 mailto_files);
+						 ComposeMailtoFiles mailto_files);
 static gint compose_parse_header		(Compose	*compose,
 						 MsgInfo	*msginfo);
 static gint compose_parse_manual_headers	(Compose	*compose,
@@ -907,24 +907,29 @@ Compose *compose_new(PrefsAccount *account, const gchar *mailto,
 	/* mailto: links from messages: attach= and insert= only when the
 	   user has re-allowed them (hidden preference) */
 	return compose_generic_new(account, mailto, NULL, attach_files, NULL,
-				   prefs_common.unsafe_mailto_attach_insert);
+				   prefs_common.unsafe_mailto_attach_insert
+				   ? COMPOSE_MAILTO_FILES_ALLOW : COMPOSE_MAILTO_FILES_IGNORE);
 }
 
 Compose *compose_new_with_mailto_files(PrefsAccount *account, const gchar *mailto,
 		     GList *attach_files)
 {
-	return compose_generic_new(account, mailto, NULL, attach_files, NULL, TRUE);
+	return compose_generic_new(account, mailto, NULL, attach_files, NULL,
+				   prefs_common.unsafe_mailto_attach_insert
+				   ? COMPOSE_MAILTO_FILES_ALLOW : COMPOSE_MAILTO_FILES_ASK);
 }
 
 Compose *compose_new_with_folderitem(PrefsAccount *account, FolderItem *item, const gchar *mailto)
 {
 	return compose_generic_new(account, mailto, item, NULL, NULL,
-				   prefs_common.unsafe_mailto_attach_insert);
+				   prefs_common.unsafe_mailto_attach_insert
+				   ? COMPOSE_MAILTO_FILES_ALLOW : COMPOSE_MAILTO_FILES_IGNORE);
 }
 
 Compose *compose_new_with_list( PrefsAccount *account, GList *listAddress )
 {
-	return compose_generic_new( account, NULL, NULL, NULL, listAddress, FALSE );
+	return compose_generic_new( account, NULL, NULL, NULL, listAddress,
+				    COMPOSE_MAILTO_FILES_IGNORE );
 }
 
 #define SCROLL_TO_CURSOR(compose) {				\
@@ -973,7 +978,7 @@ static gchar *compose_get_save_to(Compose *compose)
 
 Compose *compose_generic_new(PrefsAccount *account, const gchar *mailto, FolderItem *item,
 			     GList *attach_files, GList *listAddress,
-			     gboolean mailto_files)
+			     ComposeMailtoFiles mailto_files)
 {
 	Compose *compose;
 	GtkTextView *textview;
@@ -2807,8 +2812,38 @@ void compose_toolbar_cb(gint action, gpointer data)
 	}
 }
 
+/* ask the user whether to use the local files a command-line mailto: URL
+   wants to attach or insert; returns TRUE to use them */
+static gboolean compose_confirm_mailto_files(const gchar *insert_file, gchar **attach)
+{
+	GString *list = g_string_new(NULL);
+	gchar *escaped, *msg;
+	gint i;
+	AlertValue val;
+
+	if (insert_file != NULL) {
+		escaped = g_markup_escape_text(insert_file, -1);
+		g_string_append_printf(list, "%s %s\n", _("insert:"), escaped);
+		g_free(escaped);
+	}
+	for (i = 0; attach != NULL && attach[i] != NULL; i++) {
+		escaped = g_markup_escape_text(attach[i], -1);
+		g_string_append_printf(list, "%s %s\n", _("attach:"), escaped);
+		g_free(escaped);
+	}
+	msg = g_strdup_printf(_("The mailto: link given on the command line "
+				"asks to use these local files:\n\n%s\n"
+				"Use them in the new message?"), list->str);
+	g_string_free(list, TRUE);
+	val = alertpanel_full(_("Local files in mailto: link"), msg,
+			      NULL, _("_Don't use"), NULL, _("_Use"), NULL, NULL,
+			      ALERTFOCUS_FIRST, FALSE, NULL, ALERT_QUESTION);
+	g_free(msg);
+	return (val & ~G_ALERTDISABLE) == G_ALERTALTERNATE;
+}
+
 static MailField compose_entries_set(Compose *compose, const gchar *mailto, ComposeEntryType to_type,
-				     gboolean mailto_files)
+				     ComposeMailtoFiles mailto_files)
 {
 	gchar *to = NULL;
 	gchar *cc = NULL;
@@ -2819,11 +2854,29 @@ static MailField compose_entries_set(Compose *compose, const gchar *mailto, Comp
 	gsize  len = 0;
 	gchar **attach = NULL;
  	gchar *inreplyto = NULL;
+	gchar *insert_file = NULL;
 	MailField mfield = NO_FIELD_PRESENT;
 
-	/* get mailto parts but skip from */
+	/* get mailto parts but skip from; when the user is to confirm the
+	   local files, get the insert path rather than the file content */
 	scan_mailto_url_full(mailto, NULL, &to, &cc, &bcc, &subject, &body, &attach,
-			     &inreplyto, mailto_files);
+			     &inreplyto, mailto_files != COMPOSE_MAILTO_FILES_IGNORE,
+			     mailto_files == COMPOSE_MAILTO_FILES_ASK ? &insert_file : NULL);
+
+	if ((insert_file != NULL || attach != NULL) &&
+	    !compose_confirm_mailto_files(insert_file, attach)) {
+		g_free(insert_file);
+		insert_file = NULL;
+		g_strfreev(attach);
+		attach = NULL;
+	}
+	if (insert_file != NULL && body == NULL) {
+		if (!is_file_entry_regular(insert_file))
+			g_warning("refusing to insert '%s', not a regular file", insert_file);
+		else if (!g_file_get_contents(insert_file, &body, NULL, NULL))
+			g_warning("couldn't set insert file '%s' in body", insert_file);
+	}
+	g_free(insert_file);
 
 	if (to) {
 		compose_entry_append(compose, to, to_type, PREF_MAILTO);

@@ -1397,15 +1397,18 @@ gint scan_mailto_url(const gchar *mailto, gchar **from, gchar **to, gchar **cc, 
 		     gchar **subject, gchar **body, gchar ***attach, gchar **inreplyto)
 {
 	return scan_mailto_url_full(mailto, from, to, cc, bcc, subject, body,
-				    attach, inreplyto, TRUE);
+				    attach, inreplyto, TRUE, NULL);
 }
 
 /* allow_local_files: honour the "insert" and "attach" fields, which read
    local files. Only pass TRUE for mailto: URLs given by the user (on the
-   command line), never for ones taken from message content. */
+   command line), never for ones taken from message content.
+   insert_file: when not NULL, the path of the "insert" field is returned
+   there instead of the file being read into body, so that the caller can
+   ask before reading it. */
 gint scan_mailto_url_full(const gchar *mailto, gchar **from, gchar **to, gchar **cc, gchar **bcc,
 		     gchar **subject, gchar **body, gchar ***attach, gchar **inreplyto,
-		     gboolean allow_local_files)
+		     gboolean allow_local_files, gchar **insert_file)
 {
 	gchar *tmp_mailto;
 	gchar *p;
@@ -1506,7 +1509,10 @@ gint scan_mailto_url_full(const gchar *mailto, gchar **from, gchar **to, gchar *
 				}
 			}
 
-			if (tmp) {
+			if (tmp && insert_file != NULL) {
+				g_free(*insert_file);
+				*insert_file = tmp;
+			} else if (tmp) {
 				if (!is_file_entry_regular(tmp)) {
 					g_warning("refusing to insert '%s', not a regular file", tmp);
 				} else if (!g_file_get_contents(tmp, body, NULL, NULL)) {

@@ -78,6 +78,15 @@ typedef enum
 	COMPOSE_REEDIT
 } ComposeMode;
 
+/* what to do with the "attach" and "insert" fields of a mailto: URL, which
+   read local files */
+typedef enum
+{
+	COMPOSE_MAILTO_FILES_IGNORE,	/* links found in messages */
+	COMPOSE_MAILTO_FILES_ASK,	/* command line: confirm with the user */
+	COMPOSE_MAILTO_FILES_ALLOW	/* unsafe_mailto_attach_insert set */
+} ComposeMailtoFiles;
+
 typedef enum
 {
 	COMPOSE_QUEUE_SUCCESS = 0,
@@ -300,9 +309,10 @@ Compose *compose_new_with_folderitem	(PrefsAccount	*account,
 					 FolderItem	*item,
 					 const gchar	*mailto);
 
-/* Like compose_new(), but also honours the "attach" and "insert" fields
-   of mailto, which read local files: only for mailto: URLs that come from
-   the user (command line), never from message content. */
+/* Like compose_new(), for mailto: URLs given on the command line: their
+   "attach" and "insert" fields, which read local files, are used once the
+   user confirms them (without asking when unsafe_mailto_attach_insert is
+   set). */
 Compose *compose_new_with_mailto_files	(PrefsAccount	*account,
 				 	 const gchar	*mailto,
 				 	 GList		*attach_files);
