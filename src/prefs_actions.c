@@ -1109,6 +1109,7 @@ static gchar *actions_desc_strings[] = {
 	"     %u",  N_("for a user provided argument"),
 	"     %h",  N_("for a user provided hidden argument (e.g. password)"),
 	"     %s",  N_("for the text selection"),
+	"     %S",  N_("for the words of the text selection, as separate arguments"),
 	"  %as{}",  N_("apply filtering actions between {} to selected messages"),
 	"     %%",  N_("for a literal %"),
 	NULL, NULL

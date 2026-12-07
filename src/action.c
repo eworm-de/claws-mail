@@ -162,6 +162,9 @@ static gchar *parse_action_cmd		(gchar		*action,
 static gboolean parse_append_filename	(GString	*cmd,
 					 MsgInfo	*msginfo);
 
+static void parse_append_quoted		(GString	*cmd,
+					 const gchar	*str);
+
 static gboolean parse_append_msgpart	(GString	*cmd,
 					 MsgInfo	*msginfo,
 					 MimeInfo	*partinfo);
@@ -247,6 +250,7 @@ ActionType action_get_type(const gchar *action_str)
 					action_type |= ACTION_SINGLE;
 					break;
 				case 's':
+				case 'S':
 					action_type |= ACTION_SELECTION_STR;
 					break;
 				case 'u':
@@ -333,8 +337,28 @@ static gchar *parse_action_cmd(gchar *action, MsgInfo *msginfo,
 				p++;
 				break;
 			case 's':
+				/* the selection as one literal value */
 				if (sel_str)
-					g_string_append(cmd, sel_str);
+					parse_append_quoted(cmd, sel_str);
+				p++;
+				break;
+			case 'S':
+				/* the selection as literal words */
+				if (sel_str) {
+					gchar **words = g_strsplit_set(sel_str, " \t\r\n", -1);
+					gchar **word;
+					gboolean first = TRUE;
+
+					for (word = words; *word != NULL; word++) {
+						if (**word == '\0')
+							continue;
+						if (!first)
+							g_string_append_c(cmd, ' ');
+						parse_append_quoted(cmd, *word);
+						first = FALSE;
+					}
+					g_strfreev(words);
+				}
 				p++;
 				break;
 			case 'u':
@@ -367,6 +391,24 @@ static gchar *parse_action_cmd(gchar *action, MsgInfo *msginfo,
 	}
 
 	return g_string_free(cmd, FALSE);
+}
+
+/* Append a value as one literal word of a /bin/sh command line: double
+ * quotes, with the characters still special inside them escaped. The
+ * selected text comes from the message: it must not be interpreted. */
+static void parse_append_quoted(GString *cmd, const gchar *str)
+{
+	const gchar *p;
+
+	g_string_append_c(cmd, '"');
+	for (p = str; *p != '\0'; p++) {
+#ifdef G_OS_UNIX
+		if (*p == '$' || *p == '"' || *p == '`' || *p == '\\')
+			g_string_append_c(cmd, '\\');
+#endif
+		g_string_append_c(cmd, *p);
+	}
+	g_string_append_c(cmd, '"');
 }
 
 static gboolean parse_append_filename(GString *cmd, MsgInfo *msginfo)
