@@ -245,6 +245,7 @@ gint send_message_smtp_full(PrefsAccount *ac_prefs, GSList *to_list, FILE *fp, g
 	tmp_msginfo = procheader_parse_stream(fp, flags, TRUE, FALSE);
 	if (fseek(fp, fp_pos, SEEK_SET) < 0) {
 		perror("fseek");
+		procmsg_msginfo_free(&tmp_msginfo);
 		return -1;
 	}
 
