@@ -14048,6 +14048,38 @@ msgstr ""
 msgid "Verify TLS certificate validity"
 msgstr "Vérifier la validité du certificat TLS"
 
+#: src/plugins/vcalendar/vcal_prefs.c:615
+msgid "Received invitations and answers"
+msgstr "Invitations et réponses reçues"
+
+#: src/plugins/vcalendar/vcal_prefs.c:622
+msgid "Ignore received updates to events I organize"
+msgstr "Ignorer les mises à jour reçues des évènements que j'organise"
+
+#: src/plugins/vcalendar/vcal_prefs.c:628
+msgid ""
+"An event you organize then changes only when you edit it: received "
+"invitations or cancellations for it are shown but not applied. Anyone can "
+"send such a message, with you as the organizer"
+msgstr ""
+"Un évènement que vous organisez ne change alors que lorsque vous le "
+"modifiez : les invitations ou annulations reçues à son sujet sont affichées "
+"mais pas appliquées. N'importe qui peut envoyer un tel message en usurpant "
+"votre adresse"
+
+#: src/plugins/vcalendar/vcal_prefs.c:634
+msgid "Ignore answers from people who were not invited"
+msgstr "Ignorer les réponses des personnes non invitées"
+
+#: src/plugins/vcalendar/vcal_prefs.c:640
+msgid ""
+"An answer to an event you organize is applied only if it comes from one of "
+"its attendees; otherwise the sender would be added to the attendees"
+msgstr ""
+"Une réponse à un évènement que vous organisez n'est appliquée que si elle "
+"vient d'une personne invitée ; sinon, la personne qui l'a envoyée serait "
+"ajoutée à la liste des personnes invitées"
+
 #: src/plugins/rssyl/rssyl_feed_props.c:346
 msgid "Use default User-Agent header"
 msgstr "Utiliser l'en-tête User-Agent par défaut"
@@ -14833,6 +14865,21 @@ msgstr "En voici les détails :"
 #: src/plugins/vcalendar/vcalendar.c:484
 msgid "You have created a meeting."
 msgstr "Vous avez créé un rendez-vous."
+
+#: src/plugins/vcalendar/vcalendar.c:705
+msgid "Received changes to your meeting are not applied."
+msgstr ""
+"Les modifications reçues pour votre rendez-vous ne sont pas appliquées."
+
+#: src/plugins/vcalendar/vcalendar.c:768
+#, c-format
+msgid ""
+"This answer is not applied: its sender was not invited.\n"
+"%s"
+msgstr ""
+"Cette réponse n'est pas appliquée : la personne qui l'a envoyée n'était pas "
+"invitée.\n"
+"%s"
 
 #: src/plugins/vcalendar/vcalendar.c:489
 msgid "You have been invited to a meeting."
