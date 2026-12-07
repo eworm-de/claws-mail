@@ -293,6 +293,40 @@ msgstr "(sans titre)"
 msgid "Delete account"
 msgstr "Suppression du compte"
 
+#: src/compose.c:2835
+msgid "insert:"
+msgstr "insérer :"
+
+#: src/compose.c:2840
+msgid "attach:"
+msgstr "adjoindre :"
+
+#: src/compose.c:2843
+#, c-format
+msgid ""
+"The mailto: link given on the command line asks to use these local files:\n"
+"\n"
+"%s\n"
+"Use them in the new message?"
+msgstr ""
+"Le lien mailto: donné en ligne de commande demande à utiliser ces fichiers "
+"locaux :\n"
+"\n"
+"%s\n"
+"Les utiliser dans le nouveau message ?"
+
+#: src/compose.c:2847
+msgid "Local files in mailto: link"
+msgstr "Fichiers locaux dans un lien mailto:"
+
+#: src/compose.c:2848
+msgid "_Don't use"
+msgstr "_Ne pas utiliser"
+
+#: src/compose.c:2848
+msgid "_Use"
+msgstr "_Utiliser"
+
 #: src/account.c:1151 src/addrcustomattr.c:162 src/addrcustomattr.c:188
 #: src/addrcustomattr.c:496 src/addrduplicates.c:147 src/addrduplicates.c:791
 #: src/addressadd.c:299 src/addressbook.c:1512 src/addressbook.c:1520
