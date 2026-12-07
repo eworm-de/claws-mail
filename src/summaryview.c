@@ -90,7 +90,12 @@
 #define SUMMARY_COL_MIME_WIDTH		11
 
 static int normal_row_height = -1;
+/* row styles derive from these: a copy of the realized list's style gets
+   its colours back from the theme on focus changes (colour labels lost),
+   so they are detached and take the list's colours themselves */
+static GtkStyle *normal_style;
 static GtkStyle *bold_style;
+static guint row_style_colors_idle_id = 0;
 
 static GdkPixbuf *markxpm;
 static GdkPixbuf *deletedxpm;
@@ -915,6 +920,52 @@ void summary_relayout(SummaryView *summaryview)
 		quicksearch_hide(summaryview->quicksearch);
 }
 
+static void summary_row_style_take_colors(GtkStyle *style, GtkStyle *src)
+{
+	gint i;
+
+	for (i = 0; i < 5; i++) {
+		style->fg[i] = src->fg[i];
+		style->bg[i] = src->bg[i];
+		style->light[i] = src->light[i];
+		style->dark[i] = src->dark[i];
+		style->mid[i] = src->mid[i];
+		style->text[i] = src->text[i];
+		style->base[i] = src->base[i];
+		style->text_aa[i] = src->text_aa[i];
+	}
+}
+
+static void summary_update_row_style_colors(SummaryView *summaryview)
+{
+	GtkStyle *ctree_style = gtk_widget_get_style(summaryview->ctree);
+
+	if (normal_style)
+		summary_row_style_take_colors(normal_style, ctree_style);
+	if (bold_style)
+		summary_row_style_take_colors(bold_style, ctree_style);
+}
+
+static gboolean summary_row_style_colors_idle(gpointer data)
+{
+	SummaryView *summaryview = (SummaryView *)data;
+
+	row_style_colors_idle_id = 0;
+	summary_update_row_style_colors(summaryview);
+	gtk_widget_queue_draw(summaryview->ctree);
+
+	return G_SOURCE_REMOVE;
+}
+
+/* the list's own style is reloaded from the theme after this signal:
+   take its colours once that is done */
+static void summary_ctree_style_updated(GtkWidget *widget, gpointer data)
+{
+	if (row_style_colors_idle_id == 0)
+		row_style_colors_idle_id =
+			g_idle_add(summary_row_style_colors_idle, data);
+}
+
 static void summary_set_fonts(SummaryView *summaryview)
 {
 	PangoFontDescription *font_desc;
@@ -926,9 +977,17 @@ static void summary_set_fonts(SummaryView *summaryview)
 		pango_font_description_free(font_desc);
 	}
 
+	if (!normal_style) {
+		normal_style = gtk_style_new();
+		font_desc = pango_font_description_from_string(NORMAL_FONT);
+		if (font_desc) {
+			pango_font_description_free(normal_style->font_desc);
+			normal_style->font_desc = font_desc;
+		}
+	}
+
 	if (!bold_style) {
-		bold_style = gtk_style_copy
-			(gtk_widget_get_style(summaryview->ctree));
+		bold_style = gtk_style_copy(normal_style);
 
 		if (prefs_common.derive_from_normal_font || !BOLD_FONT) {
 			font_desc = pango_font_description_from_string(NORMAL_FONT);
@@ -946,6 +1005,7 @@ static void summary_set_fonts(SummaryView *summaryview)
 			}
 		}
 	}
+	summary_update_row_style_colors(summaryview);
 
 	if (prefs_common.derive_from_normal_font || !SMALL_FONT) {
 		font_desc = pango_font_description_new();
@@ -2998,7 +3058,7 @@ void summary_reflect_prefs(void)
 	}
 
 	if (update_font) {
-		STYLE_FREE(bold_style);
+		STYLE_FREE(normal_style);
 		STYLE_FREE(bold_style);
 		summary_set_fonts(summaryview);
 	}
@@ -6023,7 +6083,7 @@ void summary_set_colorlabel_color(GtkCMCTree *ctree, GtkCMCTreeNode *node,
 		if (prev_style)
 			style = gtk_style_copy(prev_style);
 		else
-			style = gtk_style_copy(ctree_style);
+			style = gtk_style_copy(normal_style);
 		rgba = colorlabel_get_color(color_index);
 		GTKUT_GDKRGBA_TO_GDKCOLOR(rgba, color);
 		style->text[GTK_STATE_NORMAL] = color;
@@ -6863,6 +6923,10 @@ static GtkWidget *summary_ctree_create(SummaryView *summaryview)
 
 	g_signal_connect(G_OBJECT(ctree), "drag_motion",
 			 G_CALLBACK(summary_drag_motion_cb),
+			 summaryview);
+
+	g_signal_connect(G_OBJECT(ctree), "style-updated",
+			 G_CALLBACK(summary_ctree_style_updated),
 			 summaryview);
 
 #if !GENERIC_UMPC
