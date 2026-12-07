@@ -11633,6 +11633,21 @@ msgid "Try to get avatar from sender's domain libravatar server"
 msgstr ""
 "Obtenir l'avatar à partir du serveur libravatar du domaine d'expédition"
 
+#: src/plugins/libravatar/libravatar_prefs.c:430
+msgid "Only contact federated servers on _public addresses"
+msgstr "Ne contacter les serveurs fédérés que sur des adresses _publiques"
+
+#: src/plugins/libravatar/libravatar_prefs.c:431
+msgid ""
+"Don't connect to a federated server whose address is local (loopback, "
+"private network, link-local): the sender's domain chooses that server. "
+"Behind a proxy on a local address, federated avatars are then not fetched"
+msgstr ""
+"Ne pas se connecter à un serveur fédéré dont l'adresse est locale (boucle "
+"locale, réseau privé, lien local) : c'est le domaine d'envoi du message qui "
+"choisit ce serveur. Derrière un serveur mandataire à une adresse locale, les "
+"avatars fédérés ne sont alors pas récupérés"
+
 #: src/plugins/libravatar/libravatar_prefs.c:433
 msgid "Request timeout"
 msgstr "Délai d'expiration des requêtes"
