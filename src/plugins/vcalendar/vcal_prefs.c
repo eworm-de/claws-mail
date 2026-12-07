@@ -73,6 +73,9 @@ struct VcalendarPage
 	
 	GtkWidget *ssl_verify_peer_checkbtn;
 	GtkWidget *calendar_server_checkbtn;
+
+	GtkWidget *ignore_updates_to_own_events_checkbtn;
+	GtkWidget *ignore_uninvited_answers_checkbtn;
 };
 
 VcalendarPrefs vcalprefs;
@@ -119,6 +122,14 @@ static PrefParam param[] = {
 	 NULL, NULL, NULL},
 
 	{"calendar_server", "FALSE", &vcalprefs.calendar_server, P_BOOL,
+	 NULL, NULL, NULL},
+
+	{"ignore_updates_to_own_events", "TRUE",
+	 &vcalprefs.ignore_updates_to_own_events, P_BOOL,
+	 NULL, NULL, NULL},
+
+	{"ignore_uninvited_answers", "TRUE",
+	 &vcalprefs.ignore_uninvited_answers, P_BOOL,
 	 NULL, NULL, NULL},
 
 	{NULL, NULL, NULL, P_OTHER, NULL, NULL, NULL}
@@ -285,6 +296,9 @@ static void vcal_prefs_create_widget_func(PrefsPage * _page,
 
 	GtkWidget *frame_ssl_options;
 	GtkWidget *ssl_verify_peer_checkbtn;
+	GtkWidget *frame_received;
+	GtkWidget *ignore_updates_to_own_events_checkbtn;
+	GtkWidget *ignore_uninvited_answers_checkbtn;
 	gchar *export_pass = NULL;
 	gchar *export_freebusy_pass = NULL;
 
@@ -597,6 +611,36 @@ static void vcal_prefs_create_widget_func(PrefsPage * _page,
 	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(ssl_verify_peer_checkbtn), 
 			vcalprefs.ssl_verify_peer);
 
+/* Received invitations and answers frame */
+	PACK_FRAME(vbox2, frame_received, _("Received invitations and answers"));
+	vbox3 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+	gtk_widget_show (vbox3);
+	gtk_container_add (GTK_CONTAINER (frame_received), vbox3);
+	gtk_container_set_border_width (GTK_CONTAINER (vbox3), VBOX_BORDER);
+
+	ignore_updates_to_own_events_checkbtn = gtk_check_button_new_with_label(
+		_("Ignore received updates to events I organize"));
+	gtk_widget_show(ignore_updates_to_own_events_checkbtn);
+	gtk_box_pack_start(GTK_BOX (vbox3), ignore_updates_to_own_events_checkbtn, FALSE, FALSE, 0);
+	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(ignore_updates_to_own_events_checkbtn),
+			vcalprefs.ignore_updates_to_own_events);
+	CLAWS_SET_TIP(ignore_updates_to_own_events_checkbtn,
+			_("An event you organize then changes only when you edit it: "
+			  "received invitations or cancellations for it are shown "
+			  "but not applied. Anyone can send such a message, with "
+			  "you as the organizer"));
+
+	ignore_uninvited_answers_checkbtn = gtk_check_button_new_with_label(
+		_("Ignore answers from people who were not invited"));
+	gtk_widget_show(ignore_uninvited_answers_checkbtn);
+	gtk_box_pack_start(GTK_BOX (vbox3), ignore_uninvited_answers_checkbtn, FALSE, FALSE, 0);
+	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(ignore_uninvited_answers_checkbtn),
+			vcalprefs.ignore_uninvited_answers);
+	CLAWS_SET_TIP(ignore_uninvited_answers_checkbtn,
+			_("An answer to an event you organize is applied only if "
+			  "it comes from one of its attendees; otherwise the "
+			  "sender would be added to the attendees"));
+
 	if (!vcalprefs.export_user)
 		vcalprefs.export_user = g_strdup("");
 	if (!vcalprefs.export_freebusy_user)
@@ -653,6 +697,8 @@ static void vcal_prefs_create_widget_func(PrefsPage * _page,
 	page->export_freebusy_pass_entry = export_freebusy_pass_entry;
 
 	page->ssl_verify_peer_checkbtn = ssl_verify_peer_checkbtn;
+	page->ignore_updates_to_own_events_checkbtn = ignore_updates_to_own_events_checkbtn;
+	page->ignore_uninvited_answers_checkbtn = ignore_uninvited_answers_checkbtn;
 
 	set_auth_sensitivity(page);
 
@@ -760,6 +806,14 @@ static void vcal_prefs_save_func(PrefsPage * _page)
 	vcalprefs.ssl_verify_peer = 
 	    gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON
 					 (page->ssl_verify_peer_checkbtn));
+
+/* Received invitations and answers */
+	vcalprefs.ignore_updates_to_own_events =
+	    gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON
+					 (page->ignore_updates_to_own_events_checkbtn));
+	vcalprefs.ignore_uninvited_answers =
+	    gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON
+					 (page->ignore_uninvited_answers_checkbtn));
 
 	vcal_prefs_save();
 	passwd_store_write_config();

@@ -44,6 +44,8 @@ struct _VcalendarPrefs
 	gboolean	 orage_registered;
 	gboolean	 ssl_verify_peer;
 	gboolean	 calendar_server;
+	gboolean	 ignore_updates_to_own_events;
+	gboolean	 ignore_uninvited_answers;
 };
 
 extern VcalendarPrefs vcalprefs;

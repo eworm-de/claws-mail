@@ -664,6 +664,24 @@ gchar *vcalviewer_get_uid_from_mimeinfo(MimeInfo *mimeinfo)
 
 }
 
+static gboolean vcalviewer_attendee_is_invited(VCalEvent *event, const gchar *attendee)
+{
+	GSList *list, *cur;
+	gboolean found = FALSE;
+
+	if (attendee == NULL)
+		return FALSE;
+	list = vcal_manager_get_answers_emails(event);
+	for (cur = list; cur != NULL; cur = cur->next) {
+		if (cur->data != NULL && !strcasecmp((gchar *)cur->data, attendee)) {
+			found = TRUE;
+			break;
+		}
+	}
+	g_slist_free(list);
+	return found;
+}
+
 static void vcalviewer_get_request_values(VCalViewer *vcalviewer, MimeInfo *mimeinfo, gboolean is_todo) 
 {
 	VCalEvent *saved_event = NULL;
@@ -674,6 +692,23 @@ static void vcalviewer_get_request_values(VCalViewer *vcalviewer, MimeInfo *mime
 
 	/* see if we have it registered and more recent */
 	saved_event = vcal_manager_load_event(vcalviewer->event->uid);
+
+	/* an event the user organizes changes only when they edit it: the
+	   organizer is taken from the stored event, the received one can
+	   name anybody */
+	if (saved_event && vcalprefs.ignore_updates_to_own_events &&
+	    saved_event->organizer &&
+	    account_find_from_address(saved_event->organizer, FALSE)) {
+		gchar *label;
+
+		vcalviewer_display_event(vcalviewer, saved_event);
+		label = g_strdup(_("Received changes to your meeting are not applied."));
+		GTK_LABEL_SET_TEXT_TRIMMED(GTK_LABEL(vcalviewer->type), label);
+		g_free(label);
+		vcal_manager_free_event(saved_event);
+		return;
+	}
+
 	if (saved_event && saved_event->sequence > vcalviewer->event->sequence) {
 		saved_event->method = vcalviewer->event->method;
 		vcalviewer_display_event(vcalviewer, saved_event);
@@ -725,6 +760,18 @@ static void vcalviewer_get_reply_values(VCalViewer *vcalviewer, MimeInfo *mimein
 	g_free(label);
 
 	saved_event = vcal_manager_load_event(vcalviewer->event->uid);
+	if (saved_event && answer && vcalprefs.ignore_uninvited_answers &&
+	    !vcalviewer_attendee_is_invited(saved_event, answer->attendee)) {
+		saved_event->method = vcalviewer->event->method;
+		vcalviewer_display_event(vcalviewer, saved_event);
+		label = g_strdup_printf(
+			_("This answer is not applied: its sender was not invited.\n%s"),
+			answer->attendee ? answer->attendee : "?");
+		GTK_LABEL_SET_TEXT_TRIMMED(GTK_LABEL(vcalviewer->type), label);
+		g_free(label);
+		vcal_manager_free_event(saved_event);
+		return;
+	}
 	if (saved_event && answer) {
 		vcal_manager_update_answer(saved_event, 
 			answer->attendee, answer->name, answer->answer, answer->cutype);
