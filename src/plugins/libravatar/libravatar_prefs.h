@@ -48,6 +48,7 @@ struct _LibravatarPrefs
 	gboolean	allow_redirects;
 #if defined USE_GNUTLS
 	gboolean	allow_federated;
+	gboolean	federated_public_only;
 #endif
 	guint		timeout;
 	guint		max_redirects_url; /* hidden pref */

@@ -32,6 +32,7 @@ struct _AvatarImageFetch
 	gchar		*filename;
 	GdkPixbuf	*pixbuf;
 	gboolean	ready;
+	gboolean	public_only;	/* refuse local server addresses */
 };
 
 #endif

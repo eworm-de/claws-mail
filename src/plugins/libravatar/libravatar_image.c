@@ -24,6 +24,13 @@
 #include <glib.h>
 #include <curl/curl.h>
 #include <pthread.h>
+#ifdef G_OS_WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
+#include <sys/socket.h>
+#include <netinet/in.h>
+#endif
 
 #include <common/claws.h>
 #include <prefs_common.h>
@@ -48,6 +55,55 @@ static size_t write_image_data_cb(void *ptr, size_t size, size_t nmemb, void *st
 	debug_print("received %"G_GSIZE_FORMAT" bytes from avatar server\n", written);
 
 	return written;
+}
+
+/* TRUE for an address of this host or of a local network: loopback,
+   unspecified, private, shared (CGNAT), link-local, IPv6 unique local,
+   and IPv4-mapped IPv6 forms of those */
+static gboolean address_is_local(const struct sockaddr *sa)
+{
+	if (sa->sa_family == AF_INET) {
+		const guint8 *a = (const guint8 *)
+			&((const struct sockaddr_in *)sa)->sin_addr;
+
+		return a[0] == 0 || a[0] == 10 || a[0] == 127
+			|| (a[0] == 100 && (a[1] & 0xc0) == 64)
+			|| (a[0] == 169 && a[1] == 254)
+			|| (a[0] == 172 && (a[1] & 0xf0) == 16)
+			|| (a[0] == 192 && a[1] == 168);
+	}
+	if (sa->sa_family == AF_INET6) {
+		const guint8 *a = (const guint8 *)
+			&((const struct sockaddr_in6 *)sa)->sin6_addr;
+		static const guint8 mapped[12] =
+			{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff };
+		static const guint8 zero[15] = { 0 };
+
+		if (memcmp(a, mapped, sizeof(mapped)) == 0) {
+			struct sockaddr_in sin;
+
+			memset(&sin, 0, sizeof(sin));
+			sin.sin_family = AF_INET;
+			memcpy(&sin.sin_addr, a + 12, 4);
+			return address_is_local((const struct sockaddr *)&sin);
+		}
+		return (memcmp(a, zero, sizeof(zero)) == 0 && a[15] <= 1)
+			|| (a[0] & 0xfe) == 0xfc
+			|| (a[0] == 0xfe && (a[1] & 0xc0) == 0x80);
+	}
+	return FALSE;
+}
+
+/* curl's socket opener, for servers that must not be local: called for
+   every connection (redirects included) with the address curl resolved */
+static curl_socket_t open_public_socket_cb(void *clientp, curlsocktype purpose,
+					   struct curl_sockaddr *address)
+{
+	if (purpose == CURLSOCKTYPE_IPCXN && address_is_local(&address->addr)) {
+		debug_print("refusing to fetch an avatar from a local address\n");
+		return CURL_SOCKET_BAD;
+	}
+	return socket(address->family, address->socktype, address->protocol);
 }
 
 static GdkPixbuf *image_pixbuf_from_filename(const gchar *filename)
@@ -76,7 +132,8 @@ static GdkPixbuf *image_pixbuf_from_filename(const gchar *filename)
 	return picture;
 }
 
-static GdkPixbuf *pixbuf_from_url(const gchar *url, const gchar *md5, const gchar *filename) {
+static GdkPixbuf *pixbuf_from_url(const gchar *url, const gchar *md5, const gchar *filename,
+				  gboolean public_only) {
 	GdkPixbuf *image = NULL;
 	FILE *file;
 	CURL *curl;
@@ -106,6 +163,8 @@ static GdkPixbuf *pixbuf_from_url(const gchar *url, const gchar *md5, const gcha
 			? prefs_common_get_prefs()->io_timeout_secs
 			: libravatarprefs.timeout);
 	curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1);
+	if (public_only)
+		curl_easy_setopt(curl, CURLOPT_OPENSOCKETFUNCTION, open_public_socket_cb);
 
 	if (libravatarprefs.allow_redirects) {
 		long maxredirs = (libravatarprefs.default_mode == DEF_MODE_URL)
@@ -154,7 +213,8 @@ static void *get_image_thread(void *arg) {
 	AvatarImageFetch *ctx = (AvatarImageFetch *)arg;
 
 	/* get image */
-	ctx->pixbuf = pixbuf_from_url(ctx->url, ctx->md5, ctx->filename);
+	ctx->pixbuf = pixbuf_from_url(ctx->url, ctx->md5, ctx->filename,
+				      ctx->public_only);
 	/* done here */
 	ctx->ready = TRUE;
 

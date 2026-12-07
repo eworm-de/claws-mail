@@ -79,11 +79,14 @@ static gboolean libravatar_header_update_hook(gpointer source, gpointer data)
 	return FALSE; /* keep getting */
 }
 
-static gchar *federated_base_url_from_address(const gchar *address)
+/* *federated is set when the URL is the one of the sender's domain */
+static gchar *federated_base_url_from_address(const gchar *address,
+					      gboolean *federated)
 {
 #if defined USE_GNUTLS
 	gchar *base_url = NULL;
 
+	*federated = FALSE;
 	if (!libravatarprefs.allow_federated) {
 		debug_print("federated domains disabled by configuration\n");
 		goto default_url;
@@ -91,10 +94,13 @@ static gchar *federated_base_url_from_address(const gchar *address)
 
 	base_url = federated_url_for_address(address);
 	if (base_url != NULL) {
+		*federated = TRUE;
 		return base_url;
 	}
 
 default_url:
+#else
+	*federated = FALSE;
 #endif
 	return g_strdup(libravatarprefs.base_url);
 }
@@ -148,13 +154,15 @@ static gchar *cache_name_for_md5(const gchar *md5)
 	return g_strconcat(cache_dir, md5, NULL);
 }
 
-static GtkWidget *image_widget_from_url(const gchar *url, const gchar *md5)
+static GtkWidget *image_widget_from_url(const gchar *url, const gchar *md5,
+					gboolean public_only)
 {
 	GtkWidget *image = NULL;
 	AvatarImageFetch aif;
 
 	aif.url = url;
 	aif.md5 = md5;
+	aif.public_only = public_only;
 	aif.filename = cache_name_for_md5(md5);
 	libravatar_image_fetch(&aif);
 	if (aif.pixbuf) {
@@ -230,6 +238,8 @@ static gboolean libravatar_image_render_hook(gpointer source, gpointer data)
 	a = procmsg_msginfo_get_avatar(ar->full_msginfo, AVATAR_LIBRAVATAR);
 	if (a != NULL) {
 		gchar *base;
+		gboolean federated;
+		gboolean public_only = FALSE;
 
 		md5_hex_digest(md5sum, a);
 		/* try missing cache */
@@ -250,10 +260,13 @@ static gboolean libravatar_image_render_hook(gpointer source, gpointer data)
 			debug_print("working off-line: libravatar network retrieval skipped\n");
 			return FALSE;
 		}
-		base = federated_base_url_from_address(a);
+		base = federated_base_url_from_address(a, &federated);
+#if defined USE_GNUTLS
+		public_only = federated && libravatarprefs.federated_public_only;
+#endif
 		url = libravatar_url_for_md5(base, md5sum);
 		if (url != NULL) {
-			image = image_widget_from_url(url, md5sum);
+			image = image_widget_from_url(url, md5sum, public_only);
 			g_free(url);
 			if (image != NULL) {
 				if (ar->image) /* previous plugin set one */

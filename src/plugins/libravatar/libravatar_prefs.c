@@ -60,6 +60,7 @@ struct LibravatarPrefsPage
 	GtkWidget *allow_redirects_check;
 #if defined USE_GNUTLS
 	GtkWidget *allow_federated_check;
+	GtkWidget *federated_public_only_check;
 #endif
 	GtkWidget *timeout;
 };
@@ -86,8 +87,13 @@ static PrefParam param[] = {
 	  &libravatarprefs.allow_redirects,
           P_BOOL, NULL, NULL, NULL },
 #if defined USE_GNUTLS
-	{ "allow_federated", "TRUE",
+	/* off by default: a federated server is chosen by the sender's
+	   domain, and fetching from it tells that the message was read */
+	{ "allow_federated", "FALSE",
 	  &libravatarprefs.allow_federated,
+          P_BOOL, NULL, NULL, NULL },
+	{ "federated_public_only", "TRUE",
+	  &libravatarprefs.federated_public_only,
           P_BOOL, NULL, NULL, NULL },
 #endif
 	{ "timeout", "0",
@@ -398,6 +404,7 @@ static GtkWidget *p_create_frame_network(struct LibravatarPrefsPage *page)
 	GtkAdjustment *adj;
 #if defined USE_GNUTLS
 	GtkWidget *chk_federated;
+	GtkWidget *chk_public_only;
 #endif
 
 	vbox =  gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
@@ -419,6 +426,17 @@ static GtkWidget *p_create_frame_network(struct LibravatarPrefsPage *page)
 				     libravatarprefs.allow_federated);
 	page->allow_federated_check = chk_federated;
 	gtk_box_pack_start(GTK_BOX(vbox), chk_federated, FALSE, FALSE, 0);
+
+	chk_public_only = create_checkbox(_("Only contact federated servers on _public addresses"),
+				_("Don't connect to a federated server whose address is "
+				  "local (loopback, private network, link-local): the "
+				  "sender's domain chooses that server. Behind a proxy "
+				  "on a local address, federated avatars are then not "
+				  "fetched"));
+	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(chk_public_only),
+				     libravatarprefs.federated_public_only);
+	page->federated_public_only_check = chk_public_only;
+	gtk_box_pack_start(GTK_BOX(vbox), chk_public_only, FALSE, FALSE, 0);
 #endif
 
 	adj = (GtkAdjustment *) gtk_adjustment_new(
@@ -554,6 +572,8 @@ static void libravatar_prefs_save_func(PrefsPage * _page)
 #if defined USE_GNUTLS
 	libravatarprefs.allow_federated = gtk_toggle_button_get_active(
 		GTK_TOGGLE_BUTTON(page->allow_federated_check));
+	libravatarprefs.federated_public_only = gtk_toggle_button_get_active(
+		GTK_TOGGLE_BUTTON(page->federated_public_only_check));
 #endif
 	/* timeout */
 	libravatarprefs.timeout = gtk_spin_button_get_value_as_int(
