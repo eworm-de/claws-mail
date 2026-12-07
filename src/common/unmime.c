@@ -120,7 +120,7 @@ gchar *unmime_header(const gchar *encoded_str, gboolean addr_field)
 		} else if (encoding == 'Q') {
 			decoded_text = g_malloc
 				(eword_end_p - (text_begin_p + 1) + 1);
-			len = qp_decode_q_encoding
+			qp_decode_q_encoding
 				(decoded_text, text_begin_p + 1,
 				 eword_end_p - (text_begin_p + 1));
 		} else {
