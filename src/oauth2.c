@@ -52,6 +52,7 @@
 //where the password is Base64 encoding of client_id:client_secret
 
 static gint oauth2_post_request (gchar *buf, gchar *host, gchar *resource, gchar *header, gchar *body);
+static gboolean oauth2_filter_value (const gchar *json, const gchar *pattern, gchar *dest);
 static gint oauth2_filter_refresh (gchar *json, gchar *refresh_token);
 static gint oauth2_filter_access (gchar *json, gchar *access_token, gint *expiry);
 static GList *oauth2_providers_list = NULL;
@@ -323,53 +324,54 @@ static gint oauth2_post_request (gchar *buf, gchar *host, gchar *resource, gchar
 	 return snprintf(buf, OAUTH2BUFSIZE, "POST %s HTTP/1.1\r\nContent-Type: application/x-www-form-urlencoded\r\nAccept: text/html,application/json\r\nContent-Length: %i\r\nHost: %s\r\nConnection: close\r\nUser-Agent: ClawsMail\r\n\r\n%s", resource, len, host, body);
 }
 
+/* Copy the first match of pattern in json into dest, a buffer of
+   OAUTH2BUFSIZE + 1 bytes; the value comes from the token endpoint, so a
+   value that does not fit is refused, not truncated. */
+static gboolean oauth2_filter_value (const gchar *json, const gchar *pattern, gchar *dest)
+{
+       GRegex *regex;
+       GMatchInfo *matchInfo;
+       gchar *value = NULL;
+       gboolean found = FALSE;
+
+       regex = g_regex_new (pattern, G_REGEX_RAW, 0, NULL);
+       g_regex_match (regex, json, 0, &matchInfo);
+       if (g_match_info_matches (matchInfo))
+	 value = g_match_info_fetch (matchInfo, 1);
+       if (value && strlen (value) <= OAUTH2BUFSIZE) {
+	 g_stpcpy (dest, value);
+	 found = TRUE;
+       } else if (value) {
+	 log_message (LOG_PROTOCOL, _("OAuth2 token too long\n"));
+       }
+       g_free (value);
+       g_match_info_free (matchInfo);
+       g_regex_unref (regex);
+
+       return found;
+}
+
 static gint oauth2_filter_access (gchar *json, gchar *access_token, gint *expiry)
 {
-       GMatchInfo *matchInfo;
-       GRegex *regex;
-       
-       regex = g_regex_new ("\"access_token\": ?\"(.*?)\",?", G_REGEX_RAW, 0, NULL);
-       g_regex_match (regex, json, 0, &matchInfo);
-       if (g_match_info_matches (matchInfo)) 
-	 g_stpcpy (access_token,g_match_info_fetch (matchInfo, 1));
-       else{  
-	 g_match_info_free (matchInfo);
+       gchar expires_in[OAUTH2BUFSIZE + 1];
+
+       if (!oauth2_filter_value (json, "\"access_token\": ?\"(.*?)\",?", access_token))
 	 return (-1);
-       }
-       
-       g_match_info_free (matchInfo);
-       
-       regex = g_regex_new ("\"expires_in\": ?([0-9]*),?", G_REGEX_RAW, 0, NULL);
-       g_regex_match (regex, json, 0, &matchInfo);
-       if (g_match_info_matches (matchInfo)){
-	 // Reduce available token life to avoid attempting connections with (near) expired tokens
-	 *expiry = (g_get_real_time () / G_USEC_PER_SEC) + atoi(g_match_info_fetch (matchInfo, 1)) - 120; 
-       }else{
-	 g_match_info_free (matchInfo);
+
+       if (!oauth2_filter_value (json, "\"expires_in\": ?([0-9]*),?", expires_in))
 	 return (-2);
-       }
-       
-       g_match_info_free (matchInfo);
-       
+
+       // Reduce available token life to avoid attempting connections with (near) expired tokens
+       *expiry = (g_get_real_time () / G_USEC_PER_SEC) + atoi(expires_in) - 120;
+
        return(0);
 }
 
 static gint oauth2_filter_refresh (gchar *json, gchar *refresh_token)
 {
-       GMatchInfo *matchInfo;
-       GRegex *regex;
-       
-       regex = g_regex_new ("\"refresh_token\": ?\"(.*?)\",?", G_REGEX_RAW, 0, NULL);
-       g_regex_match (regex, json, 0, &matchInfo);
-       if (g_match_info_matches (matchInfo)) 
-	 g_stpcpy (refresh_token,g_match_info_fetch (matchInfo, 1));
-       else{  
-	 g_match_info_free (matchInfo);
+       if (!oauth2_filter_value (json, "\"refresh_token\": ?\"(.*?)\",?", refresh_token))
 	 return (-1);
-       }
-       
-       g_match_info_free (matchInfo);
-       
+
        return(0);
 }
 
