@@ -16523,6 +16523,10 @@ msgstr "pour un argument saisi et masqué (ex. : mot de passe)"
 msgid "for the text selection"
 msgstr "pour la partie sélectionnée du texte"
 
+#: src/prefs_actions.c:1008
+msgid "for the words of the text selection, as separate arguments"
+msgstr "pour les mots de la partie sélectionnée du texte, en arguments séparés"
+
 #: src/prefs_actions.c:1112
 msgid "apply filtering actions between {} to selected messages"
 msgstr "appliquer les actions de filtrage entre {} aux messages sélectionnés"
