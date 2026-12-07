@@ -154,10 +154,8 @@ static int partial_uidl_mark_mail(MsgInfo *msginfo, int download)
 	}
 	tinfo = procheader_parse_file(filename, msginfo->flags, TRUE, TRUE);
 	
-	if (!tinfo->extradata) {
-		g_free(filename);
-		return err;
-	}
+	if (!tinfo || !tinfo->extradata)
+		goto bail;
 
 	sanitized_uid = g_strdup(tinfo->extradata->account_login);
 	subst_for_filename(sanitized_uid);
